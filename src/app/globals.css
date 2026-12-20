@@ -223,3 +223,10 @@ dialog[open]::backdrop{animation:fundido .2s ease}
 .nav .dep{margin-top:0}
 .side .logo{height:auto;width:170px;margin:0 0 6px 6px}
 .side .logo{width:196px}
+
+.login{min-height:100dvh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,var(--pale),var(--paper))}
+.logincard{background:#fff;border:2px solid var(--line);border-radius:28px;padding:28px;width:min(420px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 30px 70px -30px rgba(21,6,64,.35);animation:entra .3s ease both}
+.logincard img{height:84px;width:auto;align-self:flex-start}
+.yo .salir{margin-left:auto;width:32px;height:32px;background:rgba(255,255,255,.08);border-color:transparent;color:#fff}
+.yo .salir:hover{background:rgba(255,255,255,.18)}
+.yo .salir .ico{width:16px;height:16px}

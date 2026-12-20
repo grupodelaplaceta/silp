@@ -18,7 +18,13 @@ export const POST = responder(async (req) => {
   if (!/^[0-9A-Z]{8,10}$/.test(dip)) throw new Error("DIP no válido");
   const nombre = String(b.nombre ?? "").trim();
   if (nombre.length < 2) throw new Error("Falta el nombre");
-  await db().from("sil_personas").upsert({ dip, nombre, activa: b.activa !== false }, { onConflict: "dip", ignoreDuplicates: false });
+  const email = String(b.email ?? "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Correo no válido");
+  const { error: ue } = await db().from("sil_personas").upsert({ dip, nombre, email, activa: b.activa !== false }, { onConflict: "dip" });
+  if (ue) throw new Error(ue.code === "23505" ? "Ese correo ya pertenece a otra persona" : ue.message);
+  // Crea su acceso en Supabase Auth (si ya existe, no pasa nada). Entra con un código por correo.
+  const { error: ae } = await db().auth.admin.createUser({ email, email_confirm: true });
+  if (ae && !/already|registered|exists/i.test(ae.message)) throw new Error("No se pudo crear el acceso: " + ae.message);
   await db().from("sil_membresias").delete().eq("dip", dip);
   const m = (Array.isArray(b.membresias) ? b.membresias : []).map((x: any) => ({
     dip, departamento_id: String(x.departamento_id), rol: x.rol === "responsable" ? "responsable" : "colaborador",

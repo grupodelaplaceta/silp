@@ -9,11 +9,6 @@ export interface Yo {
 }
 export class Prohibido extends Error { constructor(m = "No permitido", public status = 403) { super(m); } }
 
-/**
- * PUNTO DE INTEGRACIÓN CON PLACETAID.
- * Debe devolver el DIP verificado de la sesión (cookie/JWT de PlacetaID validado en servidor).
- * Aquí solo está la sesión simulada de desarrollo, apagada en producción.
- */
 async function dipDeAgente(req: Request): Promise<{ dip: string; alcance: "lectura" | "escritura" } | null> {
   const h = req.headers.get("authorization") ?? "";
   if (!h.startsWith("Bearer sil_")) return null;
@@ -25,17 +20,25 @@ async function dipDeAgente(req: Request): Promise<{ dip: string; alcance: "lectu
   return { dip: a.dip, alcance: a.alcance };
 }
 
-async function dipVerificado(req: Request): Promise<string | null> {
+/** Sesión de la junta: JWT de Supabase Auth, verificado en el servidor; el correo enlaza con sil_personas. */
+async function personaDeSesion(req: Request): Promise<string | null> {
+  const h = req.headers.get("authorization") ?? "";
+  if (h.startsWith("Bearer ") && !h.startsWith("Bearer sil_")) {
+    const { data, error } = await db().auth.getUser(h.slice(7));
+    const email = data?.user?.email?.toLowerCase();
+    if (error || !email || !data.user?.email_confirmed_at) return null;
+    const { data: p } = await db().from("sil_personas").select("dip").ilike("email", email).maybeSingle();
+    return (p as any)?.dip ?? null;
+  }
   if (process.env.NODE_ENV !== "production" && process.env.SIL_DEV_DIP) return process.env.SIL_DEV_DIP;
-  void req;
-  return null; // TODO: validar sesión de PlacetaID
+  return null;
 }
 
 export async function sesion(req: Request): Promise<Yo> {
   const ag = await dipDeAgente(req);
   if (ag && req.method !== "GET" && ag.alcance === "lectura") throw new Prohibido("Este agente es de solo lectura");
-  const dip = ag?.dip ?? (await dipVerificado(req));
-  if (!dip) throw new Prohibido("Inicia sesión con PlacetaID", 401);
+  const dip = ag?.dip ?? (await personaDeSesion(req));
+  if (!dip) throw new Prohibido("Inicia sesión", 401);
   const { data: p } = await db().from("sil_personas").select("dip,nombre,es_presidencia,activa").eq("dip", dip).maybeSingle();
   if (!p || !(p as any).activa) throw new Prohibido("No formas parte de la administración");
   const { data: m } = await db().from("sil_membresias").select("departamento_id,rol,sil_departamentos(slug)").eq("dip", dip);

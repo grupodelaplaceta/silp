@@ -51,17 +51,17 @@ Solo se remite si `SIL_VISTO_JURIDICO=si` (art. 29 del convenio) y están config
 
 ## Despliegue (Vercel + Supabase)
 
-1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0004` en orden. Región cercana (UE).
-2. **Vercel:** importa el repositorio. Variables de entorno (Production): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, nunca en el navegador), `PLACETAONE_URL`, `PLACETAONE_API_KEY`, `PLACETAONE_CIP`, `SIL_DIAS_DISPUTA`, `SIL_PRESIDENTE`. Deja `SIL_VISTO_JURIDICO=no` hasta tener el visto bueno. **No definas `SIL_DEV_DIP` en producción.**
-3. Dominio sugerido: `silp.laplaceta.org`.
-4. Primera presidencia: inserta tu fila en `sil_personas` con `es_presidencia = true` (SQL editor).
-5. Prueba antes de abrirlo: login, crear tarea, enviar, decidir como presidencia, **simular** el cierre, y conectar un agente de solo lectura al MCP (`/api/mcp`).
+1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0005` en orden. Región cercana (UE).
+2. **Supabase Auth:** Authentication → Providers → Email activado; en *Email Templates → Magic Link* (y Confirm signup) incluye `{{ .Token }}` para que el correo lleve el código de 6 dígitos. Desactiva el registro abierto («Allow new users to sign up» en OFF): solo entran las personas que presidencia da de alta en el panel. Ajusta el límite de envíos de correo o usa SMTP propio.
+3. **Vercel:** importa el repositorio. Variables de entorno (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (públicas), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, nunca en el navegador), `PLACETAONE_URL`, `PLACETAONE_API_KEY`, `PLACETAONE_CIP`, `SIL_DIAS_DISPUTA`, `SIL_PRESIDENTE`. Deja `SIL_VISTO_JURIDICO=no` hasta tener el visto bueno. **No definas `SIL_DEV_DIP` en producción.**
+4. Dominio sugerido: `silp.laplaceta.org`.
+5. Primera presidencia: crea tu usuario en Supabase (Authentication → Users → Add user, con *Auto confirm*) e inserta tu fila en `sil_personas` con tu mismo `email` y `es_presidencia = true` (SQL editor). Después, presidencia da de alta al resto desde «Personas».
+6. Prueba antes de abrirlo: login, crear tarea, enviar, decidir como presidencia, **simular** el cierre, y conectar un agente de solo lectura al MCP (`/api/mcp`).
 
-> Sin el inicio de sesión de PlacetaID conectado, en producción nadie puede entrar (es lo previsto: falla cerrado).
+> El acceso usa Supabase Auth: entra solo quien tenga fila en `sil_personas` con su correo.
 
 ## Pendiente antes de producción
 
-- **Inicio de sesión con PlacetaID**: `src/lib/sesion.ts` → `dipVerificado()` es el único punto a conectar (hoy solo hay una sesión simulada de desarrollo, desactivada en producción).
 - Dar de alta a la primera persona de presidencia (`es_presidencia = true`) a mano en `sil_personas`; desde el panel no se concede.
 - Confirmar con jurídico el visto bueno y los límites de Pz (`PZ_MAX` en `dominio.ts`, hoy 100 000).
 - Decidir quién ejecuta el cierre mensual (hoy, botón de presidencia) y si se programa.
