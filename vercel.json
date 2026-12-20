@@ -1,0 +1,5 @@
+{
+  "framework": "nextjs",
+  "regions": ["cdg1"],
+  "functions": { "src/app/api/cierre/route.ts": { "maxDuration": 60 } }
+}

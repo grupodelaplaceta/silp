@@ -1,0 +1,67 @@
+# SILP · Panel de gestión de Grupo de La Placeta (Plan 2027)
+
+Un único panel para todo lo que **no es bancario**, organizado por departamentos
+(Presidencia, Junta en general, Juventud, Infancia, Educación) y por rol.
+Mismo stack y estilo que Placeta One: Next.js 15, React 19, TypeScript estricto, Supabase, tipografía Sora.
+
+## Cómo funciona
+
+| Quién | Qué hace |
+|---|---|
+| Colaborador/a | Tablero personal (Por hacer · En curso · Hecha). Recoge tareas libres con importe fijado o se autoasigna otras proponiendo sus Pz. En tareas largas añade **fases documentadas**, cada una con su importe. Envía lo hecho a revisión. |
+| Responsable | Crea tareas con importe fijado y las deja libres para el equipo. |
+| Presidencia | Revisa: **aprobar**, **modificar** (y aprobar) o **denegar**. Resuelve disputas. Asigna personas a departamentos. Hace el cierre mensual. |
+
+### Ciclo de una solicitud (`src/lib/dominio.ts`, con tests)
+
+```
+pendiente ─ aprobar ───────────────────────────► aprobada ─ cierre ─► remitida (Placeta One)
+    │
+    ├─ modificar / denegar ─► en_plazo (7 días) ─ aceptar o vencer ─► aprobada | rechazada
+                                   │
+                                   └─ disputar ─► en_disputa ─ presidencia resuelve (definitivo) ─► aprobada | rechazada
+```
+
+Toda decisión de presidencia exige motivo. Todo queda en `sil_auditoria`.
+
+### Conexión con Placeta One
+
+El **cierre mensual** (solo presidencia) envía cada solicitud firme del mes a
+`POST /api/v1/bk/tareas` de Placeta One (el mismo endpoint que usa Nexe), con
+`referencia_externa = sil:<id>`: es única, así que reenviar **no duplica**.
+Antes de remitir se puede **simular** (qué se enviaría y cuántos Pz).
+Solo se remite si `SIL_VISTO_JURIDICO=si` (art. 29 del convenio) y están configuradas
+`PLACETAONE_API_KEY` y `PLACETAONE_CIP`. La clave necesita el ámbito `tareas:gestionar`.
+
+## Novedades de esta versión
+
+- **Navegación por departamentos:** cada departamento tiene Tablero, Proyectos y Equipo.
+- **Tablero compacto** y **detalle de tarea** con cabecera de propiedades y pestañas (Resumen, Fases, Subtareas, Documentos, Historial).
+- **Fechas:** fecha de asignación, fecha límite (con aviso de vencimiento) e **historial de cambios** de cada tarea.
+- **Tipos de tarea** (solo presidencia): clases con complemento fijo en Pz, por departamento o globales. Al crear una tarea se elige el tipo y el importe queda fijado.
+- **Comunicado de presidencia** con la plantilla oficial para cada decisión (`/api/documentos/resolucion/<id>`, se guarda como PDF desde el navegador).
+- **Agentes de IA por MCP** (`/api/mcp`, HTTP sin estado). En «Agentes de IA» creas un token (solo lectura o lectura y escritura, caduca a los 90 días, revocable; en base de datos solo se guarda su hash). El agente actúa con tu identidad y tus permisos: listar/ver tareas, crear, mover, editar, añadir fases, subtareas y documentos, enviar a revisión. **Nunca** puede aprobar o denegar, hacer el cierre ni gestionar personas.
+
+## Puesta en marcha
+
+1. `npm install`
+2. Aplicar en orden `supabase/migrations/0001` a `0004` en un proyecto Supabase **propio** (RLS activado sin políticas; todo pasa por el servidor).
+3. Copiar `.env.example` a `.env.local` y rellenar.
+4. `npm run dev` · `npm test` · `npm run typecheck` · `npm run build`
+
+## Despliegue (Vercel + Supabase)
+
+1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0004` en orden. Región cercana (UE).
+2. **Vercel:** importa el repositorio. Variables de entorno (Production): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, nunca en el navegador), `PLACETAONE_URL`, `PLACETAONE_API_KEY`, `PLACETAONE_CIP`, `SIL_DIAS_DISPUTA`, `SIL_PRESIDENTE`. Deja `SIL_VISTO_JURIDICO=no` hasta tener el visto bueno. **No definas `SIL_DEV_DIP` en producción.**
+3. Dominio sugerido: `silp.laplaceta.org`.
+4. Primera presidencia: inserta tu fila en `sil_personas` con `es_presidencia = true` (SQL editor).
+5. Prueba antes de abrirlo: login, crear tarea, enviar, decidir como presidencia, **simular** el cierre, y conectar un agente de solo lectura al MCP (`/api/mcp`).
+
+> Sin el inicio de sesión de PlacetaID conectado, en producción nadie puede entrar (es lo previsto: falla cerrado).
+
+## Pendiente antes de producción
+
+- **Inicio de sesión con PlacetaID**: `src/lib/sesion.ts` → `dipVerificado()` es el único punto a conectar (hoy solo hay una sesión simulada de desarrollo, desactivada en producción).
+- Dar de alta a la primera persona de presidencia (`es_presidencia = true`) a mano en `sil_personas`; desde el panel no se concede.
+- Confirmar con jurídico el visto bueno y los límites de Pz (`PZ_MAX` en `dominio.ts`, hoy 100 000).
+- Decidir quién ejecuta el cierre mensual (hoy, botón de presidencia) y si se programa.

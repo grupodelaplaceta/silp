@@ -1,0 +1,63 @@
+import { db } from "./db";
+import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+
+export interface Yo {
+  dip: string; nombre: string; presidencia: boolean;
+  membresias: { departamento_id: string; slug: string; rol: "colaborador" | "responsable" }[];
+  agente?: "lectura" | "escritura"; // presente si la petición viene de un agente de IA
+}
+export class Prohibido extends Error { constructor(m = "No permitido", public status = 403) { super(m); } }
+
+/**
+ * PUNTO DE INTEGRACIÓN CON PLACETAID.
+ * Debe devolver el DIP verificado de la sesión (cookie/JWT de PlacetaID validado en servidor).
+ * Aquí solo está la sesión simulada de desarrollo, apagada en producción.
+ */
+async function dipDeAgente(req: Request): Promise<{ dip: string; alcance: "lectura" | "escritura" } | null> {
+  const h = req.headers.get("authorization") ?? "";
+  if (!h.startsWith("Bearer sil_")) return null;
+  const hash = createHash("sha256").update(h.slice(7)).digest("hex");
+  const { data } = await db().from("sil_agentes").select("id,dip,alcance,caduca_en,revocado_en").eq("token_hash", hash).maybeSingle();
+  const a = data as any;
+  if (!a || a.revocado_en || new Date(a.caduca_en) < new Date()) throw new Prohibido("Token de agente no válido o caducado", 401);
+  await db().from("sil_agentes").update({ ultimo_uso: new Date().toISOString() }).eq("id", a.id);
+  return { dip: a.dip, alcance: a.alcance };
+}
+
+async function dipVerificado(req: Request): Promise<string | null> {
+  if (process.env.NODE_ENV !== "production" && process.env.SIL_DEV_DIP) return process.env.SIL_DEV_DIP;
+  void req;
+  return null; // TODO: validar sesión de PlacetaID
+}
+
+export async function sesion(req: Request): Promise<Yo> {
+  const ag = await dipDeAgente(req);
+  if (ag && req.method !== "GET" && ag.alcance === "lectura") throw new Prohibido("Este agente es de solo lectura");
+  const dip = ag?.dip ?? (await dipVerificado(req));
+  if (!dip) throw new Prohibido("Inicia sesión con PlacetaID", 401);
+  const { data: p } = await db().from("sil_personas").select("dip,nombre,es_presidencia,activa").eq("dip", dip).maybeSingle();
+  if (!p || !(p as any).activa) throw new Prohibido("No formas parte de la administración");
+  const { data: m } = await db().from("sil_membresias").select("departamento_id,rol,sil_departamentos(slug)").eq("dip", dip);
+  return {
+    dip, nombre: (p as any).nombre, presidencia: (p as any).es_presidencia, agente: ag?.alcance,
+    membresias: ((m as any[]) ?? []).map((x) => ({ departamento_id: x.departamento_id, slug: x.sil_departamentos.slug, rol: x.rol })),
+  };
+}
+
+/** Decisiones, dinero y gestión de personas: nunca desde un agente. */
+export function soloHumano(y: Yo) { if (y.agente) throw new Prohibido("Esta acción solo la puede hacer una persona desde el panel"); }
+export const esResponsable = (y: Yo, depId: string) =>
+  y.presidencia || y.membresias.some((m) => m.departamento_id === depId && m.rol === "responsable");
+export const esMiembro = (y: Yo, depId: string) =>
+  y.presidencia || y.membresias.some((m) => m.departamento_id === depId);
+
+export function responder(fn: (req: Request, ctx: any) => Promise<unknown>) {
+  return async (req: Request, ctx: any) => {
+    try { return NextResponse.json(await fn(req, ctx)); }
+    catch (e: any) {
+      const status = e instanceof Prohibido ? e.status : 400;
+      return NextResponse.json({ error: e?.message ?? "Error" }, { status: status });
+    }
+  };
+}

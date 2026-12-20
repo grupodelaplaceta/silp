@@ -1,0 +1,101 @@
+import { sesion, responder, Prohibido } from "@/lib/sesion";
+import { db, auditar, hist } from "@/lib/db";
+import { pzValido } from "@/lib/dominio";
+const COL = ["por_hacer", "en_curso", "hecha"];
+
+async function mia(id: string, dip: string) {
+  const { data: t } = await db().from("sil_tareas").select("*").eq("id", id).maybeSingle();
+  if (!t) throw new Error("No existe");
+  if ((t as any).asignado_dip !== dip) throw new Prohibido("Solo la persona asignada puede hacerlo");
+  return t as any;
+}
+
+// Mover en el tablero o reclamar una tarea sin asignar de mi departamento.
+export const PATCH = responder(async (req, { params }) => {
+  const y = await sesion(req);
+  const { id } = await params;
+  const b = await req.json();
+  if (b.reclamar) {
+    const { data: t } = await db().from("sil_tareas").select("*").eq("id", id).maybeSingle();
+    const x = t as any;
+    if (!x || x.asignado_dip) throw new Error("No está libre");
+    if (!y.presidencia && !y.membresias.some((m) => m.departamento_id === x.departamento_id)) throw new Prohibido();
+    const { error } = await db().from("sil_tareas").update({ asignado_dip: y.dip, asignada_en: new Date().toISOString() }).eq("id", id).is("asignado_dip", null);
+    if (error) throw error;
+    await auditar(y.dip, "reclamar", "tarea", id);
+    await hist(id, y.dip, "Se asignó la tarea");
+    return { ok: true };
+  }
+  if (b.subtarea_id) { // marcar subtarea: quien la tiene asignada o la persona de la tarea
+    const { data: st } = await db().from("sil_subtareas").select("*").eq("id", String(b.subtarea_id)).eq("tarea_id", id).maybeSingle();
+    const { data: tt } = await db().from("sil_tareas").select("asignado_dip").eq("id", id).maybeSingle();
+    if (!st || ((st as any).asignado_dip !== y.dip && (tt as any)?.asignado_dip !== y.dip)) throw new Prohibido();
+    await db().from("sil_subtareas").update({ hecha: b.hecha === true }).eq("id", String(b.subtarea_id));
+    await hist(id, y.dip, b.hecha === true ? "Completó una subtarea" : "Reabrió una subtarea", (st as any).titulo);
+    return { ok: true };
+  }
+  const t0 = await mia(id, y.dip);
+  if (typeof b.descripcion === "string") {
+    await db().from("sil_tareas").update({ descripcion: b.descripcion.slice(0, 20000) }).eq("id", id);
+    await auditar(y.dip, "editar", "tarea", id);
+    await hist(id, y.dip, "Editó la descripción");
+    return { ok: true };
+  }
+  if ("fecha_limite" in b) {
+    const f = b.fecha_limite ? String(b.fecha_limite) : null;
+    if (f && (!/^\d{4}-\d{2}-\d{2}$/.test(f) || isNaN(Date.parse(f)))) throw new Error("Fecha no válida");
+    await db().from("sil_tareas").update({ fecha_limite: f }).eq("id", id);
+    await hist(id, y.dip, "Cambió la fecha límite", `${t0.fecha_limite ?? "sin fecha"} → ${f ?? "sin fecha"}`);
+    return { ok: true };
+  }
+  if (b.fase_id && typeof b.documentacion === "string") {
+    const { data: ab } = await db().from("sil_solicitudes").select("id").eq("fase_id", String(b.fase_id)).in("estado", ["pendiente", "en_plazo", "en_disputa", "aprobada", "remitida"]).limit(1);
+    if ((ab as any[])?.length) throw new Error("La fase ya está enviada: no se puede cambiar su documentación");
+    await db().from("sil_fases").update({ documentacion: b.documentacion.slice(0, 20000) }).eq("id", String(b.fase_id)).eq("tarea_id", id);
+    await hist(id, y.dip, "Editó la documentación de una fase");
+    return { ok: true };
+  }
+  void t0;
+  if (!COL.includes(b.columna)) throw new Error("Columna no válida");
+  const { error } = await db().from("sil_tareas").update({ columna: b.columna }).eq("id", id);
+  if (error) throw error;
+  if (t0.columna !== b.columna) await hist(id, y.dip, "Movió la tarea", `${t0.columna} → ${b.columna}`);
+  return { ok: true };
+});
+
+// Añadir una fase documentada a una tarea grande.
+export const POST = responder(async (req, { params }) => {
+  const y = await sesion(req);
+  const { id } = await params;
+  const b = await req.json();
+  if (b.kind === "subtarea" || b.kind === "adjunto") {
+    const { data: tt } = await db().from("sil_tareas").select("asignado_dip,departamento_id").eq("id", id).maybeSingle();
+    const x = tt as any;
+    if (!x) throw new Error("No existe");
+    const miembro = y.presidencia || y.membresias.some((m) => m.departamento_id === x.departamento_id);
+    if (!miembro) throw new Prohibido();
+    const titulo = String(b.titulo ?? "").trim();
+    if (titulo.length < 2) throw new Error("Pon un título");
+    if (b.kind === "subtarea") {
+      const { data, error } = await db().from("sil_subtareas").insert({ tarea_id: id, titulo, asignado_dip: b.asignado_dip || null, creada_por: y.dip }).select().single();
+      if (error) throw error; await hist(id, y.dip, "Añadió una subtarea", titulo); return { subtarea: data };
+    }
+    const url = String(b.url ?? "").trim();
+    if (!/^https:\/\//i.test(url)) throw new Error("El enlace debe empezar por https://");
+    const { data, error } = await db().from("sil_adjuntos").insert({ tarea_id: id, titulo, url, añadido_por: y.dip }).select().single();
+    if (error) throw error; await hist(id, y.dip, "Añadió un documento", titulo); return { adjunto: data };
+  }
+  const t = await mia(id, y.dip);
+  if (t.tipo !== "grande") throw new Error("Solo las tareas grandes tienen fases");
+  const titulo = String(b.titulo ?? "").trim();
+  if (titulo.length < 3) throw new Error("Pon un título a la fase");
+  if (!pzValido(b.pz)) throw new Error("Importe no válido");
+  const { count } = await db().from("sil_fases").select("id", { count: "exact", head: true }).eq("tarea_id", id);
+  const { data, error } = await db().from("sil_fases")
+    .insert({ tarea_id: id, orden: count ?? 0, titulo, documentacion: String(b.documentacion ?? "").slice(0, 8000), pz_propuesto: b.pz })
+    .select().single();
+  if (error) throw error;
+  await auditar(y.dip, "crear", "fase", (data as any).id, { tarea: id });
+  await hist(id, y.dip, "Añadió una fase", `${titulo} · ${b.pz} Pz`);
+  return { fase: data };
+});
