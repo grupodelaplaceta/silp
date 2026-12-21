@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.3.0
+- Integración correcta con nóminas: complemento asignado al contrato elegido por presidencia (antes registraba gastos). Migración `0009`.
+- Tareas conjuntas con porcentaje por participante. Historial «vía SILP AI MCP».
+
 ## 0.2.0
 - Límite mensual de complementos por persona con tres modos (diferir, bloquear, no remunerar).
 - Descuento (75 % por defecto) en tareas abiertas o realizadas mediante agente de IA.

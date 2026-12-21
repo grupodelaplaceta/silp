@@ -214,7 +214,7 @@ function Mini({ t, nombre, mostrarDep }: { t: Tarea; nombre: (d?: string | null)
 
 function MiTablero({ yo, deps, tareas, sols, nombre, run }: any) {
   const [nueva, setNueva] = useState(false);
-  const mias = tareas.filter((t: Tarea) => t.asignado_dip === yo.dip);
+  const mias = tareas.filter((t: Tarea) => (t.asignado_dip === yo.dip || ((t as any).sil_participantes ?? []).some((p: any) => p.dip === yo.dip)));
   const libres = tareas.filter((t: Tarea) => !t.asignado_dip);
   const mes = new Date().toISOString().slice(0, 7);
   const firmes = sols.filter((s: Sol) => s.dip === yo.dip && ["aprobada", "remitida"].includes(s.estado) && (s.periodo ?? "") === mes).reduce((a: number, s: Sol) => a + (s.pz_decidido ?? 0), 0);
@@ -261,7 +261,11 @@ function DepVista({ d, area, yo, deps, tareas, gente, nombre, run }: any) {
 /* ---------- Detalle de tarea ---------- */
 type Pestana = "resumen" | "fases" | "subtareas" | "docs" | "historial";
 function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
-  const soy = t.asignado_dip === yo.dip;
+  const parts = (t.sil_participantes ?? []) as { dip: string; porcentaje: number }[];
+  const lider = t.asignado_dip === yo.dip;
+  const soy = lider || parts.some((p) => p.dip === yo.dip);
+  const gestiona = lider || yo.presidencia || yo.membresias?.some((m: any) => m.departamento_id === t.departamento_id && m.rol === "responsable");
+  const [nuevoP, setNuevoP] = useState({ dip: "", pct: "" });
   const [tab, setTab] = useState<Pestana>("resumen");
   const [desc, setDesc] = useState(t.descripcion ?? "");
   const [edit, setEdit] = useState(false);
@@ -269,8 +273,8 @@ function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
   const [envioFase, setEnvioFase] = useState<string | undefined>();
   const [abierta, setAbierta] = useState<string | null>(null);
   const [docF, setDocF] = useState("");
-  const otras = tareas.filter((x: Tarea) => x.asignado_dip === yo.dip && x.id !== t.id);
-  const estadoDe = (fid?: string) => t.sil_solicitudes.find((s: Sol) => (fid ? s.fase_id === fid : !s.fase_id));
+  const otras = tareas.filter((x: Tarea) => (x.asignado_dip === yo.dip || ((x as any).sil_participantes ?? []).some((p: any) => p.dip === yo.dip)) && x.id !== t.id);
+  const estadoDe = (fid?: string) => { const l = t.sil_solicitudes.filter((s: any) => (fid ? s.fase_id === fid : !s.fase_id)); return l.find((s: any) => s.dip === yo.dip) ?? (parts.length ? undefined : l[0]); };
   const pos = COLS.findIndex((c) => c[0] === t.columna);
   const mover = (c: string) => run(() => api(`/api/tareas/${t.id}`, "PATCH", { columna: c }));
   const subs = (t.sil_subtareas ?? []).slice().sort((a: any, b: any) => a.creada_en.localeCompare(b.creada_en));
@@ -292,7 +296,7 @@ function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
       </div>
       <dl className="props">
         <div><dt>Estado</dt><dd>{stT ? <span className={"chip " + ESTADO[stT.estado][1]}>{ESTADO[stT.estado][0]}</span> : <span className="chip">{COLS[pos][1]}</span>}</dd></div>
-        <div><dt>Asignada a</dt><dd><span className="av">{t.asignado_dip ? ini(nombre(t.asignado_dip)) : "·"}</span> {nombre(t.asignado_dip)}</dd></div>
+        <div><dt>{parts.length ? "Lleva la tarea" : "Asignada a"}</dt><dd><span className="av">{t.asignado_dip ? ini(nombre(t.asignado_dip)) : "·"}</span> {nombre(t.asignado_dip)}{parts.length > 0 && <span className="chip" style={{ marginLeft: 6 }}>Conjunta · {parts.length}</span>}</dd></div>
         <div><dt>Asignación</dt><dd>{t.asignada_en ? fecha(t.asignada_en) : "—"}</dd></div>
         <div><dt>Fecha límite</dt><dd>{soy ? <input type="date" aria-label="Fecha límite" value={t.fecha_limite ?? ""} onChange={(e) => run(() => api(`/api/tareas/${t.id}`, "PATCH", { fecha_limite: e.target.value || null }))} /> : (t.fecha_limite ? fecha(t.fecha_limite + "T12:00:00") : "Sin fecha")} <Limite t={t} /></dd></div>
         <div><dt>{t.tipo === "grande" ? "Tipo" : "Importe"}</dt><dd>{t.tipo === "grande" ? "Proyecto largo" : <>{pz(t.pz_fijo ?? t.pz_propuesto)} {t.origen === "fija" && <span className="chip ok">Fijado</span>}</>}</dd></div>
@@ -308,6 +312,15 @@ function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
             <button className="btn sm ac" onClick={() => run(() => api(`/api/tareas/${t.id}`, "PATCH", { descripcion: desc })).then(() => setEdit(false))}>Guardar</button></div></>
           : <p className="prosa">{t.descripcion || <span className="muted">Sin descripción todavía.</span>}</p>}
         {stT?.motivo_decision && <div className="aviso" style={{ marginTop: 16 }}>Presidencia: «{stT.motivo_decision}» · <a href="#pz">Mis Pz</a></div>}
+        <div className="sh" style={{ marginTop: 20 }}><h2>Participantes</h2></div>
+        {parts.length === 0 && <p className="muted" style={{ marginTop: 0 }}>Tarea individual. {gestiona && t.asignado_dip ? "Añade a otra persona para convertirla en conjunta: cada una envía y cobra su porcentaje." : ""}</p>}
+        {parts.map((p) => <div className="row" key={p.dip} style={{ justifyContent: "space-between", padding: "4px 0" }}>
+          <span><span className="av">{ini(nombre(p.dip))}</span> {nombre(p.dip)} {p.dip === t.asignado_dip && <span className="muted">· lleva la tarea</span>}</span>
+          <span className="row" style={{ gap: 8 }}><b>{p.porcentaje} %</b>{gestiona && p.dip !== t.asignado_dip && <button className="btn sm ghost" onClick={() => run(() => api(`/api/tareas/${t.id}`, "POST", { kind: "quitar_participante", dip: p.dip }))}>Quitar</button>}</span></div>)}
+        {gestiona && t.asignado_dip && <div className="row" style={{ marginTop: 8 }}>
+          <select aria-label="Añadir participante" value={nuevoP.dip} onChange={(e) => setNuevoP({ ...nuevoP, dip: e.target.value })}><option value="">Añadir persona…</option>{gente.filter((g: any) => g.dip !== t.asignado_dip || false).map((g: any) => <option key={g.dip} value={g.dip}>{g.nombre}</option>)}</select>
+          <input aria-label="Porcentaje" placeholder="% (vacío = reparto igual)" inputMode="numeric" style={{ width: 190 }} value={nuevoP.pct} onChange={(e) => setNuevoP({ ...nuevoP, pct: e.target.value.replace(/\D/g, "") })} />
+          <button className="btn sm" disabled={!nuevoP.dip} onClick={() => run(() => api(`/api/tareas/${t.id}`, "POST", { kind: "participante", dip: nuevoP.dip, porcentaje: nuevoP.pct || undefined })).then(() => setNuevoP({ dip: "", pct: "" }))}>Añadir</button></div>}
         <div className="resumen">
           <div><b>{subs.filter((x: any) => x.hecha).length}/{subs.length}</b><span className="muted">subtareas</span></div>
           {t.tipo === "grande" && <div><b>{fases.length}</b><span className="muted">fases</span></div>}
@@ -350,7 +363,7 @@ function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
         <div className="sh"><h2>Historial</h2></div>
         {hist.length === 0 && <p className="muted">Sin cambios registrados.</p>}
         <ol className="hist">{hist.map((h: any) => (
-          <li key={h.id}><span className="muted">{new Date(h.en).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> <b>{nombre(h.actor_dip)}</b> {h.accion.charAt(0).toLowerCase() + h.accion.slice(1)}{h.detalle && <span className="muted"> · {h.detalle}</span>}</li>))}</ol>
+          <li key={h.id}><span className="muted">{new Date(h.en).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> <b>{nombre(h.actor_dip)}</b>{h.via_agente && <span className="chip" style={{ marginLeft: 6 }}>vía SILP AI MCP</span>} {h.accion.charAt(0).toLowerCase() + h.accion.slice(1)}{h.detalle && <span className="muted"> · {h.detalle}</span>}</li>))}</ol>
       </>}
     </div>
     {f === "fase" && <FaseForm t={t} run={run} cerrar={() => setF(null)} />}
@@ -520,6 +533,30 @@ function Personas({ deps, run, setErr }: any) {
   </>);
 }
 
+function Destinos({ setErr }: any) {
+  const [d, setD] = useState<any>(null);
+  const cargar = () => api("/api/nominas/destinos").then(setD).catch((e) => setErr(e.message));
+  useEffect(() => { cargar(); }, []);
+  if (!d) return null;
+  const elegir = async (p: any, v: string) => { try { const n = p.nominas.find((x: any) => x.retribucion === v); await api("/api/nominas/destinos", "PUT", { dip: p.dip, retribucion: v || null, etiqueta: n ? `${n.concepto} · ${n.importe}` : "" }); cargar(); } catch (e: any) { setErr(e.message); } };
+  const con = d.personas.filter((p: any) => p.nominas.length);
+  return <div className="card" style={{ maxWidth: 720, marginBottom: 18 }}>
+    <h3>Nómina de destino de los complementos</h3>
+    <p className="muted" style={{ margin: 0 }}>SILP detecta las nóminas de Placeta One ({d.periodo}). Si una persona tiene una sola, se usa esa; si tiene varias, elige a cuál se suman sus complementos.</p>
+    {d.aviso && <div className="aviso">{d.aviso}</div>}
+    {d.sin_id && <div className="aviso">Placeta One aún no devuelve el identificador de la nómina: aplica el parche docs/placetaone-expone-retribucion.sql.</div>}
+    {!d.aviso && !con.length && <p className="muted">No hay nóminas de personas de SILP en ese mes.</p>}
+    {con.map((p: any) => <label key={p.dip} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <span style={{ width: 180 }}>{p.nombre}</span>
+      <select value={p.destino ?? ""} disabled={d.sin_id} onChange={(e) => elegir(p, e.target.value)}>
+        <option value="">{p.nominas.length > 1 ? "Elige una nómina…" : "Automática (única nómina)"}</option>
+        {p.nominas.map((n: any, i: number) => <option key={n.retribucion ?? i} value={n.retribucion ?? ""}>{n.concepto} · {n.importe} Pz</option>)}
+      </select>
+      {p.nominas.length > 1 && !p.destino && <span className="chip warn">Falta elegir</span>}
+    </label>)}
+  </div>;
+}
+
 function LimiteMensual({ setErr }: any) {
   const [c, setC] = useState<any>(null); const [ok, setOk] = useState(false);
   useEffect(() => { api("/api/config").then(setC).catch((e) => setErr(e.message)); }, []);
@@ -544,6 +581,7 @@ function Cierre({ run, setErr }: any) {
   const remitir = async () => { try { setRes(await api("/api/cierre", "POST", { periodo: mes })); setSim(null); await run(async () => {}); } catch (e: any) { setErr(e.message); } };
   return (<>
     <div className="hero"><h1>Cierre de mes</h1><p>Al emitir la nómina del mes, todo lo aprobado hasta entonces entra en Placeta One como complemento de actividad, respetando el límite mensual por persona. Lo que se apruebe después irá a la nómina siguiente. Es idempotente: reenviar no duplica.</p></div>
+    <Destinos setErr={setErr} />
     <LimiteMensual setErr={setErr} />
     <div className="card" style={{ maxWidth: 520 }}>
       <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>

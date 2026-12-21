@@ -12,6 +12,7 @@ export async function auditar(actor: string, accion: string, objeto: string, id:
   await db().from("sil_auditoria").insert({ actor_dip: actor, accion, objeto, objeto_id: id, detalle });
 }
 /** Historial visible de una tarea (quién cambió qué y cuándo). */
-export async function hist(tareaId: string, actor: string, accion: string, detalle = "") {
-  await db().from("sil_historial").insert({ tarea_id: tareaId, actor_dip: actor, accion, detalle: detalle.slice(0, 300) });
+export async function hist(tareaId: string, actor: string | { dip: string; agente?: unknown }, accion: string, detalle = "") {
+  const dip = typeof actor === "string" ? actor : actor.dip;
+  await db().from("sil_historial").insert({ tarea_id: tareaId, actor_dip: dip, accion, detalle: detalle.slice(0, 300), via_agente: typeof actor !== "string" && !!actor.agente });
 }

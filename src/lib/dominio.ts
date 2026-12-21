@@ -148,3 +148,11 @@ export function repartirLimite(items: Pendiente[], limite: number | null, usado:
 export const destinoResto = (m: ModoLimite): "diferir" | "descartar" => (m === "no_remunerar" ? "descartar" : "diferir");
 
 export const referenciaParcial = (id: string, periodo: string) => `sil:${id}:${periodo}`;
+
+// ---- Tareas conjuntas ----
+/** Reparto por igual del 100 %; el resto de la división va a quien lleva la tarea. */
+export function repartoIgual(dips: string[], lider: string): { dip: string; porcentaje: number }[] {
+  const n = dips.length, base = Math.floor(100 / n), resto = 100 - base * n;
+  return dips.map((dip) => ({ dip, porcentaje: base + (dip === lider ? resto : 0) }));
+}
+export const pzParticipante = (base: number, porcentaje: number) => Math.round((base * porcentaje) / 100);

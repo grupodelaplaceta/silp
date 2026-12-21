@@ -8,11 +8,13 @@ export const GET = responder(async (req) => {
   const y = await sesion(req);
   const dep = new URL(req.url).searchParams.get("dep");
   let q = db().from("sil_tareas")
-    .select("*, sil_departamentos(slug,nombre), sil_fases(*), sil_subtareas(*), sil_adjuntos(*), sil_historial(*), sil_solicitudes(id,fase_id,estado,pz_propuesto,pz_decidido,disputa_hasta,motivo_decision)")
+    .select("*, sil_departamentos(slug,nombre), sil_fases(*), sil_subtareas(*), sil_adjuntos(*), sil_historial(*), sil_participantes(dip,porcentaje), sil_solicitudes(id,dip,fase_id,estado,pz_propuesto,pz_decidido,disputa_hasta,motivo_decision)")
     .eq("archivada", false).order("creada_en", { ascending: false });
   if (!y.presidencia) {
     const ids = y.membresias.map((m) => m.departamento_id);
-    q = q.or(`asignado_dip.eq.${y.dip}${ids.length ? `,departamento_id.in.(${ids.join(",")})` : ""}`);
+    const { data: mias } = await db().from("sil_participantes").select("tarea_id").eq("dip", y.dip);
+    const conjuntas = ((mias as any[]) ?? []).map((x) => x.tarea_id);
+    q = q.or(`asignado_dip.eq.${y.dip}${ids.length ? `,departamento_id.in.(${ids.join(",")})` : ""}${conjuntas.length ? `,id.in.(${conjuntas.join(",")})` : ""}`);
   }
   const { data, error } = await q;
   if (error) throw error;
@@ -61,6 +63,6 @@ export const POST = responder(async (req) => {
   const { data, error } = await db().from("sil_tareas").insert(row).select().single();
   if (error) throw error;
   await auditar(y.dip, "crear", "tarea", (data as any).id, { titulo, tipo });
-  await hist((data as any).id, y.dip, "Creó la tarea", row.asignado_dip ? `Asignada a ${row.asignado_dip}` : "Libre");
+  await hist((data as any).id, y, "Creó la tarea", row.asignado_dip ? `Asignada a ${row.asignado_dip}` : "Libre");
   return { tarea: data };
 });

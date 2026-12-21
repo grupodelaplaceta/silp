@@ -1,7 +1,7 @@
 import { db, auditar, hist } from "./db";
 import { Prohibido } from "./sesion";
-import { periodoNomina, repartirLimite, destinoResto, importeNeto, cabe, mesSiguiente, referenciaExterna, referenciaParcial, type ModoLimite, type Reparto } from "./dominio";
-import { registrarComplemento } from "./placetaone";
+import { periodoNomina, repartirLimite, destinoResto, importeNeto, cabe, mesSiguiente, referenciaExterna, type ModoLimite, type Reparto } from "./dominio";
+import { asegurarComplemento, asignarComplemento, conceptosPeriodo, type Concepto } from "./placetaone";
 
 export interface Config { limite_mensual_pz: number | null; modo_limite: ModoLimite; descuento_agente_pct: number }
 
@@ -62,30 +62,58 @@ export async function planificar(o: { mes: string; hasta?: string; solo?: string
   return { cfg, items: cand.map((c) => ({ s: c.s, ...(por.get(c.s.id) as Reparto) })) };
 }
 
-/** Envía a Placeta One lo planificado y deja cada solicitud en su estado. Tolera fallos por solicitud. */
+/** Nómina (contrato) de Placeta One a la que van los complementos de una persona: la elegida por presidencia o, si solo tiene una, esa. */
+async function destinoNomina(dip: string, mes: string, cache: { c?: Concepto[] }): Promise<string> {
+  const { data } = await db().from("sil_destinos_nomina").select("retribucion").eq("dip", dip).maybeSingle();
+  if (data) return (data as any).retribucion;
+  cache.c ??= await conceptosPeriodo(mes);
+  const nom = cache.c.filter((c) => c.persona === dip && c.tipo === "retribucion");
+  if (!nom.length) throw new Error("No tiene nómina en Placeta One en ese mes");
+  const ids = [...new Set(nom.map((n) => n.retribucion).filter(Boolean))] as string[];
+  if (!ids.length) throw new Error("Placeta One no expone el identificador de la nómina (aplica docs/placetaone-expone-retribucion.sql)");
+  if (nom.length > 1) throw new Error("Tiene varias nóminas: presidencia debe elegir a cuál se aplican (Cierre de mes → Nómina de destino)");
+  return ids[0];
+}
+
+/** Envía a Placeta One lo planificado: un complemento por persona y mes, asignado a la nómina elegida. */
 export async function remitirPendientes(o: { actor: string; mes: string; hasta?: string; solo?: string }) {
   const { cfg, items } = await planificar(o);
   const ahora = new Date().toISOString(), fallos: { id: string; error: string }[] = [];
   const r = { remitidas: 0, pz: 0, diferidas: 0, perdidos: 0, fallos };
+  const destino = destinoResto(cfg.modo_limite);
+
+  const aplicar = async (it: (typeof items)[number]) => {
+    const s = it.s;
+    const cambios: Record<string, unknown> = { pz_pagado: s.pz_pagado + it.pagar };
+    if (it.resto === 0) Object.assign(cambios, { estado: "remitida", remitida_en: ahora, placetaone_ref: referenciaExterna(s.id) });
+    else if (destino === "diferir") { cambios.periodo = mesSiguiente(o.mes); r.diferidas += it.resto; }
+    else { Object.assign(cambios, { estado: it.pagar > 0 ? "remitida" : "sin_retribuir", remitida_en: ahora }); r.perdidos += it.resto; }
+    await db().from("sil_solicitudes").update(cambios).eq("id", s.id).eq("estado", "aprobada");
+    await auditar(o.actor, "remitir", "solicitud", s.id, { pagar: it.pagar, resto: it.resto, modo: cfg.modo_limite });
+    if (it.resto > 0) await hist(s.tarea_id, o.actor, "Límite mensual", `${it.pagar} Pz este mes; ${it.resto} Pz ${destino === "diferir" ? "pasan a la siguiente nómina" : "sin retribuir"}`);
+  };
+
+  const porDip = new Map<string, typeof items>();
   for (const it of items) {
-    const s = it.s, destino = destinoResto(cfg.modo_limite);
+    if (it.pagar > 0) porDip.set(it.s.dip, [...(porDip.get(it.s.dip) ?? []), it]);
+    else { try { await aplicar(it); } catch (e: any) { fallos.push({ id: it.s.id, error: e.message }); } }
+  }
+  const cache: { c?: Concepto[] } = {};
+  let complemento: string | null = null;
+  for (const [dip, its] of porDip) {
+    let asig: string;
     try {
-      if (it.pagar > 0) {
-        const entero = s.pz_pagado === 0 && it.resto === 0;
-        const ref = entero ? referenciaExterna(s.id) : referenciaParcial(s.id, o.mes);
-        const concepto = `SILP · ${s.sil_tareas.titulo}${s.sil_fases ? " — " + s.sil_fases.titulo : ""}${s.via_agente && s.descuento_pct ? ` (−${s.descuento_pct} % por agente)` : ""}${entero ? "" : ` (${o.mes})`}`;
-        await registrarComplemento({ id: s.id, dip: s.dip, concepto, importe: it.pagar, ref });
-        await db().from("sil_pagos").insert({ solicitud_id: s.id, dip: s.dip, periodo: o.mes, pz: it.pagar, ref });
-        r.remitidas++; r.pz += it.pagar;
-      }
-      const cambios: Record<string, unknown> = { pz_pagado: s.pz_pagado + it.pagar };
-      if (it.resto === 0) Object.assign(cambios, { estado: "remitida", remitida_en: ahora, placetaone_ref: referenciaExterna(s.id) });
-      else if (destino === "diferir") { cambios.periodo = mesSiguiente(o.mes); r.diferidas += it.resto; }
-      else { Object.assign(cambios, { estado: it.pagar > 0 ? "remitida" : "sin_retribuir", remitida_en: ahora }); r.perdidos += it.resto; }
-      await db().from("sil_solicitudes").update(cambios).eq("id", s.id).eq("estado", "aprobada");
-      await auditar(o.actor, "remitir", "solicitud", s.id, { pagar: it.pagar, resto: it.resto, modo: cfg.modo_limite });
-      if (it.resto > 0) await hist(s.tarea_id, o.actor, "Límite mensual", `${it.pagar} Pz este mes; ${it.resto} Pz ${destino === "diferir" ? "pasan a la siguiente nómina" : "sin retribuir"}`);
-    } catch (e: any) { fallos.push({ id: s.id, error: e.message }); }
+      const retribucion = await destinoNomina(dip, o.mes, cache);
+      complemento ??= await asegurarComplemento();
+      const total = its.reduce((t, i) => t + i.pagar, 0);
+      asig = await asignarComplemento({ retribucion, complemento, importe: total, mes: o.mes, motivo: `SILP ${o.mes}: ${its.length} complemento(s) de actividad${its.some((i) => i.s.descuento_pct) ? " (con descuento por agente de IA)" : ""}` });
+    } catch (e: any) { for (const it of its) fallos.push({ id: it.s.id, error: e.message }); continue; }
+    for (const it of its) {
+      try {
+        await db().from("sil_pagos").insert({ solicitud_id: it.s.id, dip, periodo: o.mes, pz: it.pagar, ref: `${asig}:${it.s.id}`, asignacion: asig });
+        await aplicar(it); r.remitidas++; r.pz += it.pagar;
+      } catch (e: any) { console.error("[silp] asignación hecha pero no registrada", asig, it.s.id, e.message); fallos.push({ id: it.s.id, error: `Enviado a Placeta One (asignación ${asig}) pero no se pudo registrar: ${e.message}` }); }
+    }
   }
   return r;
 }

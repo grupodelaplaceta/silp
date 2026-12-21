@@ -34,6 +34,10 @@ Antes de remitir se puede **simular** (qué se enviaría y cuántos Pz).
 
 **Agentes de IA:** si una tarea se abre o se trabaja mediante un agente (MCP), al enviarla se descuenta el porcentaje configurado (75 % por defecto: se retribuye el 25 %). Placeta One recibe el importe ya descontado.
 
+**Nóminas de Placeta One:** SILP no registra gastos: asigna un complemento «Actividad SILP» (código `SILP-ACT`, se crea solo) al contrato de nómina de cada persona, un solo importe por persona y mes, con vigencia dentro de ese mes; Placeta One lo suma al emitir la nómina. Presidencia ve las nóminas detectadas y elige la de destino en «Cierre de mes → Nómina de destino» (si la persona solo tiene una, se usa esa). Necesita en Placeta One el parche `docs/placetaone-expone-retribucion.sql`, la clave con `nominas:read` y `retribuciones:gestionar` y `PLACETAONE_ACTOR_DIP` (quien asigna; no puede ser quien emite la nómina).
+
+**Tareas conjuntas:** una tarea o proyecto puede tener varios participantes, cada uno con su porcentaje del importe; cada persona envía y cobra su parte (con su propio límite y descuento). El historial marca lo hecho por un agente como «vía SILP AI MCP».
+
 **Regla de nómina:** al emitir la nómina de un mes entra todo lo aprobado hasta entonces. Si algo se aprueba cuando ese mes ya está cerrado, pasa automáticamente a la nómina siguiente (tabla `sil_cierres`). Lo que falle al enviarse se reintenta en el siguiente cierre.
 
 **Nómina visible en SILP:** la sección «Nómina» lee de Placeta One (retribuciones, complementos y recibos pagados; PDF del recibo). Cada persona ve la suya y presidencia la de toda la administración. Requiere que la clave tenga también `nominas:read` y definir `PLACETAONE_EMPRESA_ID`.
@@ -59,7 +63,7 @@ Solo se remite si `SIL_VISTO_JURIDICO=si` (art. 29 del convenio) y están config
 
 ## Despliegue (Vercel + Supabase)
 
-1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0008` en orden. Región cercana (UE).
+1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0009` en orden. Región cercana (UE).
 2. **Supabase Auth:** Authentication → Providers → Email activado (correo y contraseña; no hace falta SMTP porque no se envía ningún correo). Desactiva el registro abierto («Allow new users to sign up» en OFF) y la confirmación por correo: solo entran las personas que presidencia da de alta en el panel, con la contraseña que presidencia les pone (cada persona puede cambiarla desde el menú).
 3. **Vercel:** importa el repositorio. Variables de entorno (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (públicas; también vale la antigua `..._ANON_KEY`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, nunca en el navegador), `PLACETAONE_URL`, `PLACETAONE_API_KEY`, `PLACETAONE_CIP`, `SIL_DIAS_DISPUTA`, `SIL_PRESIDENTE`. Deja `SIL_VISTO_JURIDICO=no` hasta tener el visto bueno. **No definas `SIL_DEV_DIP` en producción.**
 4. Dominio sugerido: `silp.laplaceta.org`.

@@ -89,3 +89,11 @@ test("destino de lo que no cabe", () => {
   assert.equal(destinoResto("bloquear"), "diferir");
   assert.equal(destinoResto("no_remunerar"), "descartar");
 });
+
+import { repartoIgual, pzParticipante } from "./dominio.ts";
+test("reparto igual suma 100 y el resto va a quien lleva la tarea", () => {
+  const r = repartoIgual(["A", "B", "C"], "B");
+  assert.equal(r.reduce((t, x) => t + x.porcentaje, 0), 100);
+  assert.equal(r.find((x) => x.dip === "B")!.porcentaje, 34);
+  assert.equal(pzParticipante(150, 40), 60);
+});
