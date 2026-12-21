@@ -4,11 +4,15 @@ import { periodoNomina, repartirLimite, destinoResto, importeNeto, cabe, mesSigu
 import { createHash } from "node:crypto";
 import { asignarComplementoContrato } from "./placetaone";
 
+/** Techo del Código Normativo Interno (v5.0): los complementos no pasan de 1.000 Pz al mes por persona. */
+export const TECHO_PZ = 1000;
 export interface Config { limite_mensual_pz: number | null; modo_limite: ModoLimite; descuento_agente_pct: number }
 
 export async function config(): Promise<Config> {
   const { data } = await db().from("sil_config").select("limite_mensual_pz,modo_limite,descuento_agente_pct").eq("id", 1).maybeSingle();
-  return (data as Config) ?? { limite_mensual_pz: null, modo_limite: "diferir", descuento_agente_pct: 75 };
+  const c = (data as Config) ?? { limite_mensual_pz: null, modo_limite: "diferir", descuento_agente_pct: 75 };
+  // Sin límite o por encima del techo: rige el techo del Código.
+  return { ...c, limite_mensual_pz: c.limite_mensual_pz == null || c.limite_mensual_pz > TECHO_PZ ? TECHO_PZ : c.limite_mensual_pz };
 }
 export async function cerrados() {
   const { data } = await db().from("sil_cierres").select("periodo");

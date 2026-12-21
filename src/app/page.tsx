@@ -625,7 +625,7 @@ function LimiteMensual({ setErr }: any) {
   const MODOS: [string, string][] = [["diferir", "Si se llega, lo que sobra pasa a la nómina siguiente"], ["bloquear", "Al llegar, no se pueden asumir ni enviar más tareas"], ["no_remunerar", "Al llegar, lo que sobra no se retribuye"]];
   return <div className="card" style={{ maxWidth: 520, marginBottom: 18 }}>
     <h3>Límite mensual de complementos</h3>
-    <label>Límite por persona y mes, en Pz (vacío = sin límite)<input inputMode="numeric" value={c.limite_mensual_pz ?? ""} onChange={(e) => setC({ ...c, limite_mensual_pz: e.target.value.replace(/\D/g, "") })} /></label>
+    <label>Límite por persona y mes, en Pz (máximo 1.000, techo del Código)<input inputMode="numeric" value={c.limite_mensual_pz ?? ""} onChange={(e) => setC({ ...c, limite_mensual_pz: e.target.value.replace(/\D/g, "") })} /></label>
     <label>Qué hacer al alcanzarlo<select value={c.modo_limite} onChange={(e) => setC({ ...c, modo_limite: e.target.value })}>{MODOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
     <label>Descuento si la tarea se abre o realiza mediante un agente de IA (%)<input inputMode="numeric" value={c.descuento_agente_pct} onChange={(e) => setC({ ...c, descuento_agente_pct: e.target.value.replace(/\D/g, "") })} /></label>
     <p className="muted" style={{ margin: 0 }}>Al cerrar el contrato de una persona se le envía todo lo pendiente en su última nómina, sea cual sea el límite.</p>
