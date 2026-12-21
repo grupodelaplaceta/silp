@@ -51,7 +51,7 @@ Solo se remite si `SIL_VISTO_JURIDICO=si` (art. 29 del convenio) y están config
 
 ## Despliegue (Vercel + Supabase)
 
-1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0005` en orden. Región cercana (UE).
+1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0006` en orden. Región cercana (UE).
 2. **Supabase Auth:** Authentication → Providers → Email activado (correo y contraseña; no hace falta SMTP porque no se envía ningún correo). Desactiva el registro abierto («Allow new users to sign up» en OFF) y la confirmación por correo: solo entran las personas que presidencia da de alta en el panel, con la contraseña que presidencia les pone (cada persona puede cambiarla desde el menú).
 3. **Vercel:** importa el repositorio. Variables de entorno (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (públicas; también vale la antigua `..._ANON_KEY`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, nunca en el navegador), `PLACETAONE_URL`, `PLACETAONE_API_KEY`, `PLACETAONE_CIP`, `SIL_DIAS_DISPUTA`, `SIL_PRESIDENTE`. Deja `SIL_VISTO_JURIDICO=no` hasta tener el visto bueno. **No definas `SIL_DEV_DIP` en producción.**
 4. Dominio sugerido: `silp.laplaceta.org`.

@@ -180,6 +180,15 @@ alter table sil_agentes enable row level security;
 alter table sil_personas add column email text;
 create unique index sil_personas_email_unica on sil_personas (lower(email));
 
+-- ===== supabase/migrations/0006_permisos_servidor.sql =====
+-- Permisos para la clave de servidor (service_role). Algunos proyectos de Supabase ya no dan acceso
+-- automático a las tablas nuevas. Solo service_role: anon y authenticated siguen sin acceso (RLS sin políticas).
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+
 -- ===== Primera persona de presidencia =====
 insert into sil_personas (dip, nombre, email, es_presidencia)
 values ('23749931M', 'Mikel Alegre Marcos', 'malegre@laplaceta.org', true);
