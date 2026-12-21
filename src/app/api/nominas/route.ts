@@ -33,7 +33,7 @@ export const GET = responder(async (req) => {
       const lista = await contratosNomina();
       if (!lista.length) aviso = "Placeta One no devuelve ningún contrato de la empresa: revisa PLACETAONE_EMPRESA_ID, el permiso nominas:read y que la migración 0124 esté aplicada.";
       for (const k0 of lista) {
-        const k = { ...k0, persona: porContrato.get(k0.contrato) ?? k0.persona };
+        const k = { ...k0, nominas: k0.nominas ?? [], complementos: k0.complementos ?? [], periodo_proximo: k0.periodo_proximo ?? mes, persona: porContrato.get(k0.contrato) ?? k0.persona };
         if (!k.persona || !mio(k.persona)) continue;
         const pagada = k.nominas.find((n) => n.periodo === mes);
         if (pagada) {
