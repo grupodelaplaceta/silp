@@ -6,7 +6,7 @@ export const GET = responder(async (req) => {
   const y = await sesion(req);
   const estado = new URL(req.url).searchParams.get("estado");
   let q = db().from("sil_solicitudes")
-    .select("*, sil_personas(nombre), sil_tareas(titulo,tipo,sil_departamentos(nombre)), sil_fases(titulo,documentacion)")
+    .select("*, sil_personas!sil_solicitudes_dip_fkey(nombre), sil_tareas(titulo,tipo,sil_departamentos(nombre)), sil_fases(titulo,documentacion)")
     .order("creada_en", { ascending: false }).limit(300);
   if (!y.presidencia) q = q.eq("dip", y.dip);
   if (estado) q = q.eq("estado", estado);
