@@ -38,6 +38,8 @@ function useDescuento(): number {
   return d;
 }
 const neto = (n: number | null | undefined, d: number) => (n == null ? null : Math.round((n * (100 - d)) / 100));
+/** Importe final que se retribuye: el decidido (o propuesto) menos el descuento por agente. */
+const finalPz = (s: any) => neto(s.pz_decidido ?? s.pz_propuesto, s.descuento_pct ?? 0) ?? 0;
 const pz = (n: number | null | undefined) => <span className="pz">{n ?? "—"} Pz</span>;
 const fecha = (s: string) => new Date(s).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 const ini = (n: string) => n.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
@@ -488,7 +490,7 @@ function MisPz({ sols, run }: { sols: Sol[]; run: any }) {
     {sols.map((s) => (
     <div className="card sol" key={s.id}>
       <div><h3>{s.sil_fases?.titulo ? `${s.sil_tareas.titulo} — ${s.sil_fases.titulo}` : s.sil_tareas.titulo}</h3><span className="muted">{s.sil_tareas.sil_departamentos.nombre}</span></div>
-      <div style={{ textAlign: "right" }}><span className={"chip " + ESTADO[s.estado][1]}>{ESTADO[s.estado][0]}</span><br />{pz(s.pz_decidido ?? s.pz_propuesto)}{s.descuento_pct > 0 && <><br /><span className="muted">−{s.descuento_pct} % por agente de IA</span></>}{s.pz_pagado > 0 && s.estado !== "remitida" && <><br /><span className="muted">{s.pz_pagado} Pz ya enviados</span></>}</div>
+      <div style={{ textAlign: "right" }}><span className={"chip " + ESTADO[s.estado][1]}>{ESTADO[s.estado][0]}</span><br />{pz(finalPz(s))}{s.descuento_pct > 0 && <><br /><span className="muted">{s.pz_decidido ?? s.pz_propuesto} Pz −{s.descuento_pct} % por agente de IA</span></>}{s.pz_pagado > 0 && s.estado !== "remitida" && <><br /><span className="muted">{s.pz_pagado} Pz ya enviados</span></>}</div>
       {s.decidida_en && <a className="muted" style={{ gridColumn: "1/-1" }} href={`/api/documentos/resolucion/${s.id}`} target="_blank" rel="noopener">Ver comunicado de presidencia</a>}
       {s.estado === "en_plazo" && <>
         <p className="muted" style={{ gridColumn: "1/-1", margin: 0 }}>Presidencia {s.pz_decidido > 0 ? `ha ajustado el importe (propusiste ${s.pz_propuesto} Pz)` : "ha denegado la solicitud"}: «{s.motivo_decision}». Puedes disputar hasta el {fecha(s.disputa_hasta)}.</p>
@@ -521,7 +523,7 @@ function Revision({ sols, run }: { sols: Sol[]; run: any }) {
         <div className="card sol" key={s.id}>
           <div><h3>{s.sil_fases?.titulo ? `${s.sil_tareas.titulo} — ${s.sil_fases.titulo}` : s.sil_tareas.titulo}</h3>
             <span className="muted">{s.sil_personas.nombre} · {s.sil_tareas.sil_departamentos.nombre}</span></div>
-          <div style={{ textAlign: "right" }}>{pz(s.pz_propuesto)}{s.estado === "en_disputa" && <><br /><span className="chip warn">Disputa</span></>}</div>
+          <div style={{ textAlign: "right" }}>{pz(s.pz_propuesto)}{s.descuento_pct > 0 && <><br /><span className="muted">se retribuye {finalPz({ ...s, pz_decidido: s.pz_propuesto })} Pz (−{s.descuento_pct} % por agente de IA)</span></>}{s.estado === "en_disputa" && <><br /><span className="chip warn">Disputa</span></>}</div>
           {s.evidencia && <p style={{ gridColumn: "1/-1", margin: 0 }}>{s.evidencia}</p>}
           {s.estado === "en_disputa" && <p className="muted" style={{ gridColumn: "1/-1", margin: 0 }}>Decidiste {s.pz_decidido} Pz («{s.motivo_decision}»). Disputa: «{s.motivo_disputa}»</p>}
           <div className="acc">
@@ -743,8 +745,8 @@ function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
   const personas = useMemo(() => {
     if (!d) return [] as any[];
     const m = new Map<string, any>();
-    const get = (x: any) => { if (!m.has(x.persona)) m.set(x.persona, { dip: x.persona, nombre: x.nombre, previsto: [], pagado: [], silp: [] }); return m.get(x.persona); };
-    d.previsto.forEach((x: any) => get(x).previsto.push(x)); d.pagado.forEach((x: any) => get(x).pagado.push(x)); d.silp_pendiente.forEach((x: any) => get(x).silp.push(x));
+    const get = (x: any) => { if (!m.has(x.persona)) m.set(x.persona, { dip: x.persona, nombre: x.nombre, previsto: [], pagado: [], silp: [], rev: [] }); return m.get(x.persona); };
+    d.previsto.forEach((x: any) => get(x).previsto.push(x)); d.pagado.forEach((x: any) => get(x).pagado.push(x)); d.silp_pendiente.forEach((x: any) => get(x).silp.push(x)); (d.en_revision ?? []).forEach((x: any) => get(x).rev.push(x));
     return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
   }, [d]);
   const suma = (xs: any[]) => xs.reduce((a, x) => a + Number(x.importe), 0);
@@ -789,6 +791,9 @@ function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
             <tr><td colSpan={2} className="muted">Complementos SILP (tras descuentos y límite)</td><td className="der">{eur(resumen(p).silp)}</td></tr>
             <tr><td colSpan={2}><b>Nómina final prevista</b></td><td className="der"><b>{eur(resumen(p).total)}</b></td></tr>
           </tfoot></table>
+          {p.rev.length > 0 && <><span className="muted">En revisión de presidencia (no incluido en el total; importe final si se aprueba)</span><table className="tabla"><tbody>
+            {p.rev.map((x: any) => <tr key={x.id}><td><span className="chip">En revisión</span></td><td>{x.concepto}<br /><span className="muted">{x.descuento_pct > 0 ? `${x.bruto} Pz −${x.descuento_pct} % por agente de IA` : `${x.bruto} Pz`}</span></td><td className="der">{eur(x.neto)}</td></tr>)}
+          </tbody></table></>}
           {p.pagado.length > 0 && <><span className="muted">Pagado este mes</span><table className="tabla"><tbody>
             {p.pagado.map((x: any, i: number) => <tr key={"p" + i}><td><span className="chip ok">Pagado</span></td><td>{x.concepto}</td><td className="der">{eur(x.importe)}</td></tr>)}
           </tbody></table></>}

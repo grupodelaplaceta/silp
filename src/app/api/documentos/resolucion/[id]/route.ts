@@ -40,7 +40,7 @@ h2{font-size:17pt;margin:18px 0 8px}h3{font-size:12pt;margin:16px 0 4px}
 <h3>1. Resolución</h3>
 <ul><li><span class="k">Estado:</span> ${esc(RES[s.estado] ?? s.estado)}</li>
 <li><span class="k">Importe propuesto:</span> ${s.pz_propuesto} Pz</li>
-<li><span class="k">Importe resuelto:</span> ${s.pz_decidido ?? 0} Pz${cambia ? "" : " (sin cambios)"}</li></ul>
+<li><span class="k">Importe resuelto:</span> ${s.pz_decidido ?? 0} Pz${cambia ? "" : " (sin cambios)"}</li>${s.descuento_pct > 0 ? `<li><span class="k">Retribución final:</span> ${Math.round(((s.pz_decidido ?? 0) * (100 - s.descuento_pct)) / 100)} Pz (descuento del ${s.descuento_pct} % por tarea realizada mediante agente de IA)</li>` : ""}</ul>
 ${s.motivo_decision ? `<h3>2. Motivo</h3><p>${esc(s.motivo_decision)}</p>` : ""}
 <h3>${s.motivo_decision ? 3 : 2}. Qué puedes hacer</h3>
 <p>${s.estado === "en_plazo" ? `Puedes aceptar la decisión o disputarla desde el SILP hasta el ${fechaLarga(new Date(s.disputa_hasta))}. Si no respondes, se dará por aceptada.` : s.estado === "en_disputa" ? "Presidencia resolverá tu disputa; su decisión será definitiva." : s.estado === "rechazada" ? "La decisión es firme." : `El importe se añadirá como complemento de actividad en tu nómina de la administración en Placeta One${s.periodo ? " de " + s.periodo : ""}. Si esa nómina ya se hubiera emitido, entrará en la siguiente.`}</p>

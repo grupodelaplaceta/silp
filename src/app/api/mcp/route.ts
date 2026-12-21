@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       }
       case "ver_tarea": { const { tareas } = await call("/api/tareas"); const t = tareas.find((x: any) => x.id === a.id); if (!t) throw new Error("No existe o no tienes acceso"); return texto(t); }
       case "listar_tipos": return texto((await call("/api/tipos")).tipos);
-      case "mis_pz": return texto((await call("/api/solicitudes")).solicitudes.map((s: any) => ({ id: s.id, tarea: s.sil_tareas.titulo, fase: s.sil_fases?.titulo, estado: s.estado, pz_propuesto: s.pz_propuesto, pz_decidido: s.pz_decidido, disputa_hasta: s.disputa_hasta })));
+      case "mis_pz": return texto((await call("/api/solicitudes")).solicitudes.map((s: any) => ({ id: s.id, tarea: s.sil_tareas.titulo, fase: s.sil_fases?.titulo, estado: s.estado, pz_propuesto: s.pz_propuesto, pz_decidido: s.pz_decidido, descuento_agente_pct: s.descuento_pct, pz_final: Math.round(((s.pz_decidido ?? s.pz_propuesto) * (100 - (s.descuento_pct ?? 0))) / 100), disputa_hasta: s.disputa_hasta })));
       case "crear_tarea": {
         const yo = await call("/api/yo");
         const dep = yo.departamentos.find((d: any) => d.slug === a.departamento);
