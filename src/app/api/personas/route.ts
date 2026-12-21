@@ -22,9 +22,20 @@ export const POST = responder(async (req) => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Correo no válido");
   const { error: ue } = await db().from("sil_personas").upsert({ dip, nombre, email, activa: b.activa !== false }, { onConflict: "dip" });
   if (ue) throw new Error(ue.code === "23505" ? "Ese correo ya pertenece a otra persona" : ue.message);
-  // Crea su acceso en Supabase Auth (si ya existe, no pasa nada). Entra con un código por correo.
-  const { error: ae } = await db().auth.admin.createUser({ email, email_confirm: true });
-  if (ae && !/already|registered|exists/i.test(ae.message)) throw new Error("No se pudo crear el acceso: " + ae.message);
+  // Acceso en Supabase Auth (correo + contraseña). Si se indica contraseña, se crea o se restablece.
+  const password = b.password ? String(b.password) : "";
+  if (password && password.length < 10) throw new Error("La contraseña debe tener al menos 10 caracteres");
+  const { error: ae } = await db().auth.admin.createUser({ email, email_confirm: true, ...(password ? { password } : {}) });
+  if (ae) {
+    if (!/already|registered|exists/i.test(ae.message)) throw new Error("No se pudo crear el acceso: " + ae.message);
+    if (password) { // ya existía: restablecer contraseña
+      const { data: lst } = await db().auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const u = lst?.users.find((x) => x.email?.toLowerCase() === email);
+      if (!u) throw new Error("No se encontró el usuario para restablecer la contraseña");
+      const { error: pe } = await db().auth.admin.updateUserById(u.id, { password });
+      if (pe) throw new Error("No se pudo cambiar la contraseña: " + pe.message);
+    }
+  }
   await db().from("sil_membresias").delete().eq("dip", dip);
   const m = (Array.isArray(b.membresias) ? b.membresias : []).map((x: any) => ({
     dip, departamento_id: String(x.departamento_id), rol: x.rol === "responsable" ? "responsable" : "colaborador",

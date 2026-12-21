@@ -46,6 +46,7 @@ export default function App() {
   const [err, setErr] = useState("");
   const [fatal, setFatal] = useState("");
   const [login, setLogin] = useState(false);
+  const [pw, setPw] = useState(false);
   const [menu, setMenu] = useState(false);
   const [nueva, setNueva] = useState(false);
 
@@ -120,7 +121,7 @@ export default function App() {
             <button aria-current={activo("personas")} onClick={() => ir("personas")}><Ico n="users" />Personas</button>
             <button aria-current={activo("cierre")} onClick={() => ir("cierre")}><Ico n="calendar" />Cierre de mes</button></>}
         </nav>
-        <div className="yo"><span className="av">{ini(yo.nombre)}</span><span><b>{yo.nombre}</b>{yo.presidencia ? "Presidencia" : "Colaborador/a"}</span><button className="ibtn salir" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={async () => { await auth().signOut(); setYo(null); setTareas([]); setSols([]); setLogin(true); }}><Ico n="out" /></button></div>
+        <div className="yo"><span className="av">{ini(yo.nombre)}</span><span><b>{yo.nombre}</b>{yo.presidencia ? "Presidencia" : "Colaborador/a"}</span><button className="ibtn salir" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={() => setPw(true)}><Ico n="key" /></button><button className="ibtn salir" style={{ marginLeft: 0 }} title="Cerrar sesión" aria-label="Cerrar sesión" onClick={async () => { await auth().signOut(); setYo(null); setTareas([]); setSols([]); setLogin(true); }}><Ico n="out" /></button></div>
       </aside>
       {menu && <div className="velo" onClick={() => setMenu(false)} />}
       <div className="col-main">
@@ -135,6 +136,7 @@ export default function App() {
           {err && <div className="err" role="alert">{err}</div>}
           <div className="vista" key={hash}>{vista}</div>
           {nueva && <NuevaTarea yo={yo} deps={deps} run={run} cerrar={() => setNueva(false)} />}
+          {pw && <CambiarPw cerrar={() => setPw(false)} />}
         </main>
       </div>
     </div>
@@ -147,7 +149,7 @@ const ICONOS: Record<string, string> = {
   bot: "M12 3v3m-6 4h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zm3 4v1m6-1v1", chev: "M9 6l6 6-6 6",
   check: "M5 12l5 5L20 7", tag: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01", users: "M8 11a3 3 0 100-6 3 3 0 000 6zm8 0a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5m2-5c3 0 6 2 6 5",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4", menu: "M4 7h16M4 12h16M4 17h16", bell: "M6 17V11a6 6 0 1112 0v6l2 2H4zm4 3a2 2 0 004 0",
-  out: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 100 14 7 7 0 000-14zm9 16l-4-4", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", flag: "M5 21V4m0 0h12l-2 4 2 4H5",
+  key: "M15 7a4 4 0 11-3.9 4.9L4 19v-3H1v-3h3l5.1-5.1A4 4 0 0115 7zm1 1h.01", out: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 100 14 7 7 0 000-14zm9 16l-4-4", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", flag: "M5 21V4m0 0h12l-2 4 2 4H5",
 };
 function Ico({ n, cls }: { n: string; cls?: string }) {
   return <svg className={"ico " + (cls ?? "")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONOS[n]} /></svg>;
@@ -480,12 +482,12 @@ function Revision({ sols, run }: { sols: Sol[]; run: any }) {
 
 function Personas({ deps, run, setErr }: any) {
   const [ps, setPs] = useState<any[]>([]);
-  const [f, setF] = useState({ dip: "", nombre: "", email: "", m: {} as Record<string, string> });
+  const [f, setF] = useState({ dip: "", nombre: "", email: "", pw: "", m: {} as Record<string, string> });
   const cargar = () => api("/api/personas").then((j) => setPs(j.personas)).catch((e) => setErr(e.message));
   useEffect(() => { cargar(); }, []);
   const guardar = () => run(async () => {
-    await api("/api/personas", "POST", { dip: f.dip, nombre: f.nombre, email: f.email, membresias: Object.entries(f.m).filter(([, r]) => r).map(([departamento_id, rol]) => ({ departamento_id, rol })) });
-    setF({ dip: "", nombre: "", email: "", m: {} }); await cargar();
+    await api("/api/personas", "POST", { dip: f.dip, nombre: f.nombre, email: f.email, password: f.pw || undefined, membresias: Object.entries(f.m).filter(([, r]) => r).map(([departamento_id, rol]) => ({ departamento_id, rol })) });
+    setF({ dip: "", nombre: "", email: "", pw: "", m: {} }); await cargar();
   });
   return (<>
     <div className="hero"><h1>Personas</h1><p>Asigna a cada persona los departamentos que le corresponden y su rol en ellos.</p></div>
@@ -494,6 +496,7 @@ function Personas({ deps, run, setErr }: any) {
       <div className="row"><label style={{ flex: 1, minWidth: 140 }}>DIP<input value={f.dip} onChange={(e) => setF({ ...f, dip: e.target.value })} /></label>
         <label style={{ flex: 2, minWidth: 180 }}>Nombre<input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} /></label></div>
       <label>Correo (con el que entrará)<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+      <label>Contraseña inicial o nueva (opcional si ya tiene)<span className="row" style={{ flexWrap: "nowrap" }}><input value={f.pw} onChange={(e) => setF({ ...f, pw: e.target.value })} /><button type="button" className="btn sm ghost" onClick={() => setF({ ...f, pw: Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("") + "7K" })}>Generar</button></span></label>
       {deps.map((d: Dep) => <label key={d.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><span style={{ width: 130 }}>{d.nombre}</span>
         <select value={f.m[d.id] ?? ""} onChange={(e) => setF({ ...f, m: { ...f.m, [d.id]: e.target.value } })}><option value="">—</option><option value="colaborador">Colaborador/a</option><option value="responsable">Responsable</option></select></label>)}
       <div><button className="btn ac" onClick={guardar}>Guardar</button></div>
@@ -502,7 +505,7 @@ function Personas({ deps, run, setErr }: any) {
       <div className="card" key={p.dip}><div className="row" style={{ justifyContent: "space-between" }}><h3>{p.nombre}</h3>{p.es_presidencia && <span className="chip ok">Presidencia</span>}</div>
         <div className="row">{p.sil_membresias.map((m: any) => <span className="chip" key={m.departamento_id}>{deps.find((d: Dep) => d.id === m.departamento_id)?.nombre} · {m.rol}</span>)}
           {!p.sil_membresias.length && <span className="muted">Sin departamentos</span>}</div>
-        <div><button className="btn sm ghost" onClick={() => setF({ dip: p.dip, nombre: p.nombre, email: p.email ?? "", m: Object.fromEntries(p.sil_membresias.map((m: any) => [m.departamento_id, m.rol])) })}>Editar</button></div></div>))}</div>
+        <div><button className="btn sm ghost" onClick={() => setF({ dip: p.dip, nombre: p.nombre, email: p.email ?? "", pw: "", m: Object.fromEntries(p.sil_membresias.map((m: any) => [m.departamento_id, m.rol])) })}>Editar</button></div></div>))}</div>
   </>);
 }
 
@@ -584,39 +587,40 @@ function Tipos({ deps, setErr }: { deps: Dep[]; setErr: (m: string) => void }) {
 }
 
 
-/* ---------- Inicio de sesión (Supabase Auth, código por correo) ---------- */
+/* ---------- Inicio de sesión (Supabase Auth, correo y contraseña) ---------- */
 function Login({ onOk }: { onOk: () => void }) {
-  const [email, setEmail] = useState(""); const [cod, setCod] = useState(""); const [paso, setPaso] = useState<"mail" | "codigo">("mail");
+  const [email, setEmail] = useState(""); const [pw, setPw] = useState("");
   const [msg, setMsg] = useState(""); const [ocupado, setOcupado] = useState(false);
-  const enviar = async () => {
+  const entrar = async () => {
     setOcupado(true); setMsg("");
-    const { error } = await auth().signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+    const { error } = await auth().signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
     setOcupado(false);
-    if (error) setMsg("No hemos podido enviar el código. Comprueba el correo o pide acceso a presidencia."); else setPaso("codigo");
-  };
-  const verificar = async () => {
-    setOcupado(true); setMsg("");
-    const { error } = await auth().verifyOtp({ email: email.trim().toLowerCase(), token: cod.trim(), type: "email" });
-    setOcupado(false);
-    if (error) setMsg("Código incorrecto o caducado."); else onOk();
+    if (error) setMsg("Correo o contraseña incorrectos."); else onOk();
   };
   return (
     <main className="login">
-      <div className="logincard">
+      <form className="logincard" onSubmit={(e) => { e.preventDefault(); entrar(); }}>
         <img src="/logo/silp-horizontal-claro.svg" alt="SILP · Sistema de Infraestructura de La Placeta" />
         <h1>Entrar</h1>
         <p className="muted" style={{ margin: 0 }}>Acceso para la administración de Grupo de La Placeta.</p>
-        {paso === "mail" ? <>
-          <label>Correo<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && enviar()} /></label>
-          <button className="btn ac" disabled={ocupado || !email.includes("@")} onClick={enviar}>Enviarme un código</button>
-        </> : <>
-          <p style={{ margin: 0 }}>Te hemos enviado un código a <b>{email}</b>.</p>
-          <label>Código<input inputMode="numeric" autoComplete="one-time-code" value={cod} onChange={(e) => setCod(e.target.value)} onKeyDown={(e) => e.key === "Enter" && verificar()} /></label>
-          <button className="btn ac" disabled={ocupado || cod.trim().length < 6} onClick={verificar}>Entrar</button>
-          <button className="btn ghost sm" onClick={() => { setPaso("mail"); setCod(""); }}>Usar otro correo</button>
-        </>}
+        <label>Correo<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label>Contraseña<input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <button className="btn ac" type="submit" disabled={ocupado || !email.includes("@") || pw.length < 6}>Entrar</button>
         {msg && <div className="err" role="alert">{msg}</div>}
-      </div>
+        <p className="muted" style={{ margin: 0 }}>¿Sin acceso o sin contraseña? Pídeselo a presidencia.</p>
+      </form>
     </main>
   );
+}
+
+function CambiarPw({ cerrar }: { cerrar: () => void }) {
+  const [a, setA] = useState(""); const [b, setB] = useState(""); const [m, setM] = useState("");
+  const ok = a.length >= 10 && a === b;
+  return <Dlg titulo="Cambiar contraseña" cerrar={cerrar}>
+    <label>Nueva contraseña (mínimo 10 caracteres)<input type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /></label>
+    <label>Repítela<input type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></label>
+    {m && <div className="err" role="alert">{m}</div>}
+    <div className="row"><button className="btn ghost" onClick={cerrar}>Cancelar</button>
+      <button className="btn ac" disabled={!ok} onClick={async () => { const { error } = await auth().updateUser({ password: a }); if (error) setM("No se pudo cambiar: " + error.message); else cerrar(); }}>Guardar</button></div>
+  </Dlg>;
 }
