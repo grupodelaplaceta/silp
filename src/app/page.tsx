@@ -550,20 +550,20 @@ function Destinos({ setErr }: any) {
   useEffect(() => { cargar(); }, []);
   if (!d) return null;
   const elegir = async (p: any, v: string) => { try { const n = p.nominas.find((x: any) => x.retribucion === v); await api("/api/nominas/destinos", "PUT", { dip: p.dip, retribucion: v || null, etiqueta: n ? `${n.concepto} · ${n.importe}` : "" }); cargar(); } catch (e: any) { setErr(e.message); } };
-  const con = d.personas.filter((p: any) => p.nominas.length);
+  const faltan = d.personas.filter((p: any) => !p.destino).length;
   return <div className="card" style={{ maxWidth: 720, marginBottom: 18 }}>
     <h3>Nómina de destino de los complementos</h3>
-    <p className="muted" style={{ margin: 0 }}>SILP detecta las nóminas de Placeta One ({d.periodo}). Si una persona tiene una sola, se usa esa; si tiene varias, elige a cuál se suman sus complementos.</p>
+    <p className="muted" style={{ margin: 0 }}>Presidencia fija, persona a persona, a qué nómina de Placeta One ({d.periodo}) se suman sus complementos de SILP. Hasta que no se fije, sus complementos no se envían.</p>
     {d.aviso && <div className="aviso">{d.aviso}</div>}
-    {d.sin_id && <div className="aviso">Placeta One aún no devuelve el identificador de la nómina: aplica el parche docs/placetaone-expone-retribucion.sql.</div>}
-    {!d.aviso && !con.length && <p className="muted">No hay nóminas de personas de SILP en ese mes.</p>}
-    {con.map((p: any) => <label key={p.dip} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    {d.sin_id && <div className="aviso">Placeta One aún no devuelve el identificador de la nómina: aplica la migración 0123 de Placeta One.</div>}
+    {faltan > 0 && <div className="aviso"><b>{faltan}</b> {faltan === 1 ? "persona sin nómina fijada" : "personas sin nómina fijada"}.</div>}
+    {d.personas.map((p: any) => <label key={p.dip} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       <span style={{ width: 180 }}>{p.nombre}</span>
-      <select value={p.destino ?? ""} disabled={d.sin_id} onChange={(e) => elegir(p, e.target.value)}>
-        <option value="">{p.nominas.length > 1 ? "Elige una nómina…" : "Automática (única nómina)"}</option>
+      <select value={p.destino ?? ""} disabled={d.sin_id || !p.nominas.length} onChange={(e) => elegir(p, e.target.value)}>
+        <option value="">{p.nominas.length ? "Elige una nómina…" : "Sin nómina en Placeta One"}</option>
         {p.nominas.map((n: any, i: number) => <option key={n.retribucion ?? i} value={n.retribucion ?? ""}>{n.concepto} · {n.importe} Pz</option>)}
       </select>
-      {p.nominas.length > 1 && !p.destino && <span className="chip warn">Falta elegir</span>}
+      {p.destino ? <span className="chip ok">Fijada</span> : <span className="chip warn">Falta fijar</span>}
     </label>)}
   </div>;
 }
@@ -597,7 +597,7 @@ function Cierre({ run, setErr }: any) {
     <div className="card" style={{ maxWidth: 520 }}>
       <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>
       <div className="row"><button className="btn" onClick={simular}>Ver qué se enviará</button></div>
-      {sim && <><p><b>{sim.total}</b> complementos · <b>{sim.pz} Pz</b>{sim.diferidos > 0 && <> · <b>{sim.diferidos} Pz</b> pasan a la siguiente nómina por el límite</>}{sim.perdidos > 0 && <> · <b>{sim.perdidos} Pz</b> sin retribuir por el límite</>}</p><button className="btn ac" disabled={!sim.total && !sim.diferidos && !sim.perdidos} onClick={remitir}>Remitir a Placeta One</button></>}
+      {sim && <><p><b>{sim.total}</b> complementos · <b>{sim.pz} Pz</b>{sim.diferidos > 0 && <> · <b>{sim.diferidos} Pz</b> pasan a la siguiente nómina por el límite</>}{sim.perdidos > 0 && <> · <b>{sim.perdidos} Pz</b> sin retribuir por el límite</>}</p>{sim.sin_destino?.length > 0 && <div className="aviso">Sin nómina de destino fijada (no se enviarán): {sim.sin_destino.join(", ")}.</div>}<button className="btn ac" disabled={!sim.total && !sim.diferidos && !sim.perdidos} onClick={remitir}>Remitir a Placeta One</button></>}
       {res && <p>Remitidos: <b>{res.remitidas}</b> ({res.pz} Pz){res.diferidas > 0 && <> · diferidos: <b>{res.diferidas} Pz</b></>}{res.perdidos > 0 && <> · sin retribuir: <b>{res.perdidos} Pz</b></>}{res.fallos.length > 0 && <> · con error: <b>{res.fallos.length}</b> ({res.fallos[0].error})</>}</p>}
     </div>
   </>);
@@ -718,6 +718,13 @@ function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
     d.previsto.forEach((x: any) => get(x).previsto.push(x)); d.pagado.forEach((x: any) => get(x).pagado.push(x)); d.silp_pendiente.forEach((x: any) => get(x).silp.push(x));
     return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
   }, [d]);
+  const suma = (xs: any[]) => xs.reduce((a, x) => a + Number(x.importe), 0);
+  const resumen = (p: any) => {
+    const base = suma(p.previsto.filter((x: any) => x.tipo === "retribucion"));
+    const comp = suma(p.previsto.filter((x: any) => x.tipo !== "retribucion"));
+    const silp = suma(p.silp);
+    return { base, comp, silp, total: base + comp + silp };
+  };
   const abrirPdf = async (dip: string) => {
     const { data } = await auth().getSession();
     const r = await fetch(`/api/nominas/recibo?periodo=${mes}&dip=${dip}`, { headers: data.session ? { authorization: `Bearer ${data.session.access_token}` } : {} });
@@ -725,16 +732,18 @@ function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
     window.open(URL.createObjectURL(await r.blob()), "_blank");
   };
   return (<>
-    <Cab t="Nómina" p="La nómina de la administración se gestiona y se paga en Placeta One. Aquí la ves, con los complementos de actividad de SILP.">
+    <Cab t="Nómina" p="La nómina de la administración se gestiona y se paga en Placeta One. Aquí ves tu nómina final: salario base más complementos, con los de SILP ya con descuentos y límite aplicados.">
       {yo.presidencia && <div className="tabs" style={{ margin: 0 }}><button className="tab" aria-pressed={!todos} onClick={() => setTodos(false)}>La mía</button><button className="tab" aria-pressed={todos} onClick={() => setTodos(true)}>Toda la administración</button></div>}
       <input type="month" aria-label="Mes" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} style={{ width: "auto" }} />
     </Cab>
     {!d ? <p className="muted">Cargando…</p> : <>
       {d.aviso && <div className="aviso">{d.aviso}</div>}
+      {d.limite != null && <div className="aviso">Límite mensual de complementos SILP: {d.limite} Pz por persona.</div>}
       <div className="kpis">
         <div className="kpi"><span className="muted">Previsto en Placeta One</span><b>{eur(tot(d.previsto))}</b></div>
         <div className="kpi"><span className="muted">Pagado</span><b>{eur(tot(d.pagado))}</b></div>
-        <div className="kpi"><span className="muted">Complementos SILP por remitir</span><b>{eur(tot(d.silp_pendiente))}</b></div>
+        <div className="kpi"><span className="muted">Complementos SILP que entran</span><b>{eur(tot(d.silp_pendiente))}</b></div>
+        <div className="kpi"><span className="muted">Nómina final prevista</span><b>{eur(tot(d.previsto) + tot(d.silp_pendiente))}</b></div>
       </div>
       {personas.length === 0 && <div className="vacio">No hay movimientos de nómina en este periodo.</div>}
       <div className="lista">{personas.map((p) => (
@@ -743,9 +752,14 @@ function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
             {p.pagado.length > 0 && <button className="btn sm ghost" onClick={() => abrirPdf(p.dip)}>Recibo PDF</button>}</div>
           <table className="tabla"><tbody>
             {p.previsto.map((x: any, i: number) => <tr key={"v" + i}><td><span className="chip">{x.tipo === "retribucion" ? "Retribución" : "Complemento"}</span></td><td>{x.concepto}</td><td className="der">{eur(x.importe)}</td></tr>)}
-            {p.silp.map((x: any) => <tr key={x.id}><td><span className="chip warn">Por remitir</span></td><td>{x.concepto}<br /><span className="muted">Entrará en la nómina de {x.entra_en}</span></td><td className="der">{eur(x.importe)}</td></tr>)}
+            {p.silp.map((x: any) => <tr key={x.id}><td><span className="chip warn">SILP</span></td><td>{x.concepto}<br /><span className="muted">{x.descuento_pct > 0 ? `${x.bruto} Pz −${x.descuento_pct} % por agente de IA = ${x.neto} Pz` : `${x.bruto} Pz`}{x.resto > 0 ? ` · ${x.resto} Pz no entran este mes por el límite` : ""}</span></td><td className="der">{eur(x.importe)}</td></tr>)}
             {p.previsto.length + p.silp.length === 0 && <tr><td colSpan={3} className="muted">Sin conceptos previstos.</td></tr>}
-          </tbody></table>
+          </tbody><tfoot>
+            <tr><td colSpan={2} className="muted">Salario base</td><td className="der">{eur(resumen(p).base)}</td></tr>
+            <tr><td colSpan={2} className="muted">Complementos en Placeta One</td><td className="der">{eur(resumen(p).comp)}</td></tr>
+            <tr><td colSpan={2} className="muted">Complementos SILP (tras descuentos y límite)</td><td className="der">{eur(resumen(p).silp)}</td></tr>
+            <tr><td colSpan={2}><b>Nómina final prevista</b></td><td className="der"><b>{eur(resumen(p).total)}</b></td></tr>
+          </tfoot></table>
           {p.pagado.length > 0 && <><span className="muted">Pagado este mes</span><table className="tabla"><tbody>
             {p.pagado.map((x: any, i: number) => <tr key={"p" + i}><td><span className="chip ok">Pagado</span></td><td>{x.concepto}</td><td className="der">{eur(x.importe)}</td></tr>)}
           </tbody></table></>}

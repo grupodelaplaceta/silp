@@ -2,6 +2,7 @@ import { sesion, responder } from "@/lib/sesion";
 import { db } from "@/lib/db";
 import { conceptosPeriodo, recibosPeriodo, lecturaLista } from "@/lib/placetaone";
 import { periodo as mesActual, importeNeto } from "@/lib/dominio";
+import { planificar } from "@/lib/limite";
 
 // Nómina de la administración, leída de Placeta One (fuente de verdad del dinero).
 // Presidencia ve a todas las personas; el resto, solo la suya.
@@ -13,10 +14,9 @@ export const GET = responder(async (req) => {
   const todos = y.presidencia && u.searchParams.get("todos") === "1";
   const mio = (d: string) => todos || d === y.dip;
 
-  // Complementos de SILP ya firmes y aún no remitidos a Placeta One.
-  let q = db().from("sil_solicitudes").select("id,dip,pz_decidido,pz_pagado,descuento_pct,estado,periodo,sil_tareas(titulo),sil_fases(titulo)").lte("periodo", mes).eq("estado", "aprobada");
-  if (!todos) q = q.eq("dip", y.dip);
-  const { data: pend } = await q;
+  // Complementos de SILP aprobados y aún no enviados: lo que entrará en esta nómina, con descuento y límite ya aplicados.
+  const { cfg, items } = await planificar({ mes, solo: todos ? undefined : y.dip });
+  const pend = items.map((i) => ({ ...i.s, entra: i.pagar, resto: i.resto }));
 
   let previsto: any[] = [], pagado: any[] = [], aviso: string | null = null;
   if (!lecturaLista()) aviso = "Placeta One no está conectado todavía (faltan PLACETAONE_API_KEY y PLACETAONE_EMPRESA_ID).";
@@ -33,6 +33,12 @@ export const GET = responder(async (req) => {
     periodo: mes, aviso, todos,
     previsto: previsto.map((x) => ({ ...x, nombre: nombre.get(x.persona) ?? x.persona })),
     pagado: pagado.map((x) => ({ ...x, nombre: nombre.get(x.persona) ?? x.persona })),
-    silp_pendiente: ((pend as any[]) ?? []).map((s) => ({ id: s.id, persona: s.dip, nombre: nombre.get(s.dip) ?? s.dip, concepto: `SILP · ${s.sil_tareas.titulo}${s.sil_fases ? " — " + s.sil_fases.titulo : ""}`, importe: s.pz_decidido, entra_en: s.periodo })),
+    limite: cfg.limite_mensual_pz, modo_limite: cfg.modo_limite,
+    silp_pendiente: ((pend as any[]) ?? []).map((s) => ({
+      id: s.id, persona: s.dip, nombre: nombre.get(s.dip) ?? s.dip,
+      concepto: `SILP · ${s.sil_tareas.titulo}${s.sil_fases ? " — " + s.sil_fases.titulo : ""}`,
+      bruto: s.pz_decidido, descuento_pct: s.descuento_pct, neto: Math.max(0, importeNeto(s.pz_decidido, s.descuento_pct) - s.pz_pagado),
+      importe: s.entra, resto: s.resto, entra_en: mes,
+    })),
   };
 });

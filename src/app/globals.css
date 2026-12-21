@@ -231,3 +231,6 @@ dialog[open]::backdrop{animation:fundido .2s ease}
 .yo .salir:hover{background:rgba(255,255,255,.18)}
 .yo .salir .ico{width:16px;height:16px}
 .tabla{width:100%;border-collapse:collapse;font-size:14px}.tabla td{padding:7px 4px;border-bottom:1px solid var(--pale);vertical-align:top}.tabla .der{text-align:right;white-space:nowrap;font-weight:700}
+
+.tabla tfoot td { border-top: 1px solid var(--line); padding-top: 6px; }
+.tabla tfoot tr:last-child td { border-top: 2px solid var(--line); padding-top: 8px; }

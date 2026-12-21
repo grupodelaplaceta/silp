@@ -1,7 +1,7 @@
 import { db, auditar, hist } from "./db";
 import { Prohibido } from "./sesion";
 import { periodoNomina, repartirLimite, destinoResto, importeNeto, cabe, mesSiguiente, referenciaExterna, type ModoLimite, type Reparto } from "./dominio";
-import { asegurarComplemento, asignarComplemento, conceptosPeriodo, type Concepto } from "./placetaone";
+import { asegurarComplemento, asignarComplemento } from "./placetaone";
 
 export interface Config { limite_mensual_pz: number | null; modo_limite: ModoLimite; descuento_agente_pct: number }
 
@@ -62,17 +62,11 @@ export async function planificar(o: { mes: string; hasta?: string; solo?: string
   return { cfg, items: cand.map((c) => ({ s: c.s, ...(por.get(c.s.id) as Reparto) })) };
 }
 
-/** Nómina (contrato) de Placeta One a la que van los complementos de una persona: la elegida por presidencia o, si solo tiene una, esa. */
-async function destinoNomina(dip: string, mes: string, cache: { c?: Concepto[] }): Promise<string> {
+/** Nómina (contrato) de Placeta One a la que van los complementos de una persona: la fija presidencia, siempre de forma explícita. */
+async function destinoNomina(dip: string): Promise<string> {
   const { data } = await db().from("sil_destinos_nomina").select("retribucion").eq("dip", dip).maybeSingle();
-  if (data) return (data as any).retribucion;
-  cache.c ??= await conceptosPeriodo(mes);
-  const nom = cache.c.filter((c) => c.persona === dip && c.tipo === "retribucion");
-  if (!nom.length) throw new Error("No tiene nómina en Placeta One en ese mes");
-  const ids = [...new Set(nom.map((n) => n.retribucion).filter(Boolean))] as string[];
-  if (!ids.length) throw new Error("Placeta One no expone el identificador de la nómina (aplica docs/placetaone-expone-retribucion.sql)");
-  if (nom.length > 1) throw new Error("Tiene varias nóminas: presidencia debe elegir a cuál se aplican (Cierre de mes → Nómina de destino)");
-  return ids[0];
+  if (!data) throw new Error("Presidencia aún no ha fijado a qué nómina se aplican sus complementos (Cierre de mes → Nómina de destino)");
+  return (data as any).retribucion;
 }
 
 /** Envía a Placeta One lo planificado: un complemento por persona y mes, asignado a la nómina elegida. */
@@ -98,12 +92,11 @@ export async function remitirPendientes(o: { actor: string; mes: string; hasta?:
     if (it.pagar > 0) porDip.set(it.s.dip, [...(porDip.get(it.s.dip) ?? []), it]);
     else { try { await aplicar(it); } catch (e: any) { fallos.push({ id: it.s.id, error: e.message }); } }
   }
-  const cache: { c?: Concepto[] } = {};
   let complemento: string | null = null;
   for (const [dip, its] of porDip) {
     let asig: string;
     try {
-      const retribucion = await destinoNomina(dip, o.mes, cache);
+      const retribucion = await destinoNomina(dip);
       complemento ??= await asegurarComplemento();
       const total = its.reduce((t, i) => t + i.pagar, 0);
       asig = await asignarComplemento({ retribucion, complemento, importe: total, mes: o.mes, motivo: `SILP ${o.mes}: ${its.length} complemento(s) de actividad${its.some((i) => i.s.descuento_pct) ? " (con descuento por agente de IA)" : ""}` });
