@@ -1,3 +1,4 @@
+import { comprobarLimite, config } from "@/lib/limite";
 import { sesion, responder, Prohibido } from "@/lib/sesion";
 import { db, auditar, hist } from "@/lib/db";
 import { pzValido } from "@/lib/dominio";
@@ -15,11 +16,13 @@ export const PATCH = responder(async (req, { params }) => {
   const y = await sesion(req);
   const { id } = await params;
   const b = await req.json();
+  if (y.agente) await db().from("sil_tareas").update({ via_agente: true }).eq("id", id);
   if (b.reclamar) {
     const { data: t } = await db().from("sil_tareas").select("*").eq("id", id).maybeSingle();
     const x = t as any;
     if (!x || x.asignado_dip) throw new Error("No está libre");
     if (!y.presidencia && !y.membresias.some((m) => m.departamento_id === x.departamento_id)) throw new Prohibido();
+    await comprobarLimite(y.dip, Number(x.pz_fijo ?? x.pz_propuesto ?? 0), y.agente ? (await config()).descuento_agente_pct : 0);
     const { error } = await db().from("sil_tareas").update({ asignado_dip: y.dip, asignada_en: new Date().toISOString() }).eq("id", id).is("asignado_dip", null);
     if (error) throw error;
     await auditar(y.dip, "reclamar", "tarea", id);
@@ -68,6 +71,7 @@ export const POST = responder(async (req, { params }) => {
   const y = await sesion(req);
   const { id } = await params;
   const b = await req.json();
+  if (y.agente) await db().from("sil_tareas").update({ via_agente: true }).eq("id", id);
   if (b.kind === "subtarea" || b.kind === "adjunto") {
     const { data: tt } = await db().from("sil_tareas").select("asignado_dip,departamento_id").eq("id", id).maybeSingle();
     const x = tt as any;

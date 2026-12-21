@@ -30,6 +30,10 @@ El **cierre mensual** (solo presidencia) envía cada solicitud firme del mes a
 `POST /api/v1/bk/tareas` de Placeta One (el mismo endpoint que usa Nexe), con
 `referencia_externa = sil:<id>`: es única, así que reenviar **no duplica**.
 Antes de remitir se puede **simular** (qué se enviaría y cuántos Pz).
+**Límite mensual** (tabla `sil_config`, se cambia en «Cierre de mes»): tope de Pz por persona y mes, con tres modos al alcanzarlo: `diferir` (lo que sobra pasa a la nómina siguiente, también parcialmente), `bloquear` (no se pueden asumir ni enviar más tareas) o `no_remunerar` (lo que sobra no se retribuye). Sin valor = sin límite. **Baja de contrato** («Personas → Cerrar contrato»): se revoca el acceso y se envía a Placeta One todo lo pendiente como última nómina, sin límite; lo que se apruebe después también se envía al aprobarse.
+
+**Agentes de IA:** si una tarea se abre o se trabaja mediante un agente (MCP), al enviarla se descuenta el porcentaje configurado (75 % por defecto: se retribuye el 25 %). Placeta One recibe el importe ya descontado.
+
 **Regla de nómina:** al emitir la nómina de un mes entra todo lo aprobado hasta entonces. Si algo se aprueba cuando ese mes ya está cerrado, pasa automáticamente a la nómina siguiente (tabla `sil_cierres`). Lo que falle al enviarse se reintenta en el siguiente cierre.
 
 **Nómina visible en SILP:** la sección «Nómina» lee de Placeta One (retribuciones, complementos y recibos pagados; PDF del recibo). Cada persona ve la suya y presidencia la de toda la administración. Requiere que la clave tenga también `nominas:read` y definir `PLACETAONE_EMPRESA_ID`.
@@ -55,7 +59,7 @@ Solo se remite si `SIL_VISTO_JURIDICO=si` (art. 29 del convenio) y están config
 
 ## Despliegue (Vercel + Supabase)
 
-1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0007` en orden. Región cercana (UE).
+1. **Supabase:** proyecto propio de SILP (no el de Placeta One). En el editor SQL aplica `0001` a `0008` en orden. Región cercana (UE).
 2. **Supabase Auth:** Authentication → Providers → Email activado (correo y contraseña; no hace falta SMTP porque no se envía ningún correo). Desactiva el registro abierto («Allow new users to sign up» en OFF) y la confirmación por correo: solo entran las personas que presidencia da de alta en el panel, con la contraseña que presidencia les pone (cada persona puede cambiarla desde el menú).
 3. **Vercel:** importa el repositorio. Variables de entorno (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (públicas; también vale la antigua `..._ANON_KEY`), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, nunca en el navegador), `PLACETAONE_URL`, `PLACETAONE_API_KEY`, `PLACETAONE_CIP`, `SIL_DIAS_DISPUTA`, `SIL_PRESIDENTE`. Deja `SIL_VISTO_JURIDICO=no` hasta tener el visto bueno. **No definas `SIL_DEV_DIP` en producción.**
 4. Dominio sugerido: `silp.laplaceta.org`.

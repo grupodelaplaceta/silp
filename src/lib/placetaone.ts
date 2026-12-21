@@ -7,9 +7,9 @@ export function remisionLista(): string | null {
 }
 
 /** Registra el complemento de actividad. Idempotente: referencia_externa es única en Placeta One. */
-export async function registrarComplemento(s: { id: string; dip: string; concepto: string; importe: number }) {
+export async function registrarComplemento(s: { id: string; dip: string; concepto: string; importe: number; ref?: string }) {
   const url = (process.env.PLACETAONE_URL || "https://one.laplaceta.org").replace(/\/$/, "");
-  const ref = referenciaExterna(s.id);
+  const ref = s.ref ?? referenciaExterna(s.id);
   const r = await fetch(`${url}/api/v1/bk/tareas`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": process.env.PLACETAONE_API_KEY! },

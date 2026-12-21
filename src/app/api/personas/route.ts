@@ -20,6 +20,8 @@ export const POST = responder(async (req) => {
   if (nombre.length < 2) throw new Error("Falta el nombre");
   const email = String(b.email ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Correo no válido");
+  const { data: ex } = await db().from("sil_personas").select("baja_en").eq("dip", dip).maybeSingle();
+  if ((ex as any)?.baja_en) throw new Error("Esta persona tiene el contrato cerrado: reincorpórala antes de editarla");
   const { error: ue } = await db().from("sil_personas").upsert({ dip, nombre, email, activa: b.activa !== false }, { onConflict: "dip" });
   if (ue) throw new Error(ue.code === "23505" ? "Ese correo ya pertenece a otra persona" : ue.message);
   // Acceso en Supabase Auth (correo + contraseña). Si se indica contraseña, se crea o se restablece.

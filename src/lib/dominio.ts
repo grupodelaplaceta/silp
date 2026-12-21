@@ -8,6 +8,7 @@ export const DEPARTAMENTOS = [
 ] as const;
 
 export type Estado =
+  | "sin_retribuir" // firme, pero fuera del límite mensual (modo «no remunerar»)
   | "pendiente" // esperando a presidencia
   | "en_plazo" // presidencia modificó o denegó: la persona puede aceptar o disputar
   | "en_disputa" // la persona disputó: presidencia decide por última vez
@@ -110,3 +111,40 @@ export function periodoNomina(d: Date, cerrados: Set<string>): string {
   while (cerrados.has(p)) p = mesSiguiente(p);
   return p;
 }
+
+// ---- Límite mensual y descuento por agente ----
+export type ModoLimite = "diferir" | "bloquear" | "no_remunerar";
+export const MODOS_LIMITE: ModoLimite[] = ["diferir", "bloquear", "no_remunerar"];
+
+/** Importe que realmente se retribuye: el decidido menos el descuento (p. ej. 75 % si lo hizo un agente de IA). */
+export function importeNeto(pz: number, descuentoPct: number): number {
+  return Math.round((pz * (100 - descuentoPct)) / 100);
+}
+
+/** ¿Cabe `nuevo` bajo el límite, sabiendo lo ya comprometido? Sin límite, siempre. */
+export function cabe(limite: number | null, comprometido: number, nuevo: number): boolean {
+  return limite == null || comprometido + Math.max(nuevo, 1) <= limite;
+}
+
+export interface Pendiente { id: string; dip: string; restante: number }
+export interface Reparto { id: string; pagar: number; resto: number }
+
+/**
+ * Reparte lo pendiente de cada persona bajo el límite del mes, en el orden dado.
+ * `usado`: Pz ya enviados ese mes por persona. `sinLimite`: personas a las que no se aplica (baja de contrato).
+ * Un complemento puede pagarse en parte; `resto` es lo que no cabe.
+ */
+export function repartirLimite(items: Pendiente[], limite: number | null, usado: Record<string, number>, sinLimite: Set<string> = new Set()): Reparto[] {
+  const gastado = { ...usado };
+  return items.map((it) => {
+    const libre = limite == null || sinLimite.has(it.dip) ? Infinity : Math.max(0, limite - (gastado[it.dip] ?? 0));
+    const pagar = Math.min(it.restante, libre);
+    gastado[it.dip] = (gastado[it.dip] ?? 0) + pagar;
+    return { id: it.id, pagar, resto: it.restante - pagar };
+  });
+}
+
+/** Qué pasa con lo que no cabe: «no remunerar» lo pierde; «diferir» y «bloquear» lo pasan a la nómina siguiente. */
+export const destinoResto = (m: ModoLimite): "diferir" | "descartar" => (m === "no_remunerar" ? "descartar" : "diferir");
+
+export const referenciaParcial = (id: string, periodo: string) => `sil:${id}:${periodo}`;

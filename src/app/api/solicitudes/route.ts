@@ -1,5 +1,6 @@
 import { sesion, responder, Prohibido } from "@/lib/sesion";
 import { db, auditar, hist } from "@/lib/db";
+import { config, comprobarLimite } from "@/lib/limite";
 
 // Presidencia: cola completa. Resto: las suyas.
 export const GET = responder(async (req) => {
@@ -30,13 +31,16 @@ export const POST = responder(async (req) => {
   } else {
     pz = tarea.pz_fijo ?? tarea.pz_propuesto;
   }
+  const viaAgente = !!y.agente || !!tarea.via_agente; // abierta o trabajada por un agente de IA: se descuenta
+  const descuento = viaAgente ? (await config()).descuento_agente_pct : 0;
+  await comprobarLimite(y.dip, pz, descuento);
   const { data, error } = await db().from("sil_solicitudes")
-    .insert({ tarea_id: tarea.id, fase_id, dip: y.dip, pz_propuesto: pz, evidencia: String(b.evidencia ?? "").slice(0, 4000) })
+    .insert({ tarea_id: tarea.id, fase_id, dip: y.dip, pz_propuesto: pz, via_agente: viaAgente, descuento_pct: descuento, evidencia: String(b.evidencia ?? "").slice(0, 4000) })
     .select().single();
   if (error) throw new Error(error.code === "23505" ? "Ya hay una solicitud abierta" : error.message);
   if (fase_id) await db().from("sil_fases").update({ columna: "hecha" }).eq("id", fase_id);
   else await db().from("sil_tareas").update({ columna: "hecha" }).eq("id", tarea.id);
-  await hist(tarea.id, y.dip, "Envió a revisión", `${pz} Pz`);
+  await hist(tarea.id, y.dip, "Envió a revisión", `${pz} Pz${descuento ? ` (se retribuirá con −${descuento} % por agente de IA)` : ""}`);
   await auditar(y.dip, "enviar", "solicitud", (data as any).id, { pz });
   return { solicitud: data };
 });

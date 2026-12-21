@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.2.0
+- Límite mensual de complementos por persona con tres modos (diferir, bloquear, no remunerar).
+- Descuento (75 % por defecto) en tareas abiertas o realizadas mediante agente de IA.
+- Cierre de contrato: última nómina con todo lo pendiente, sin límite. Migración `0008`.
+
 ## 0.1.0
 - Primera versión del panel SILP: departamentos, tablero y detalle de tarea, fases, subtareas, documentos, historial, fechas límite.
 - Revisión de presidencia con plazo de disputa de 7 días y comunicado con la plantilla oficial.

@@ -1,7 +1,8 @@
 import { sesion, responder, Prohibido, soloHumano } from "@/lib/sesion";
 import { db, auditar } from "@/lib/db";
-import { transicion, periodo, referenciaExterna } from "@/lib/dominio";
-import { registrarComplemento, remisionLista } from "@/lib/placetaone";
+import { transicion, periodo } from "@/lib/dominio";
+import { remisionLista } from "@/lib/placetaone";
+import { planificar, remitirPendientes } from "@/lib/limite";
 
 // Al emitir la nómina de un mes entra todo lo aprobado hasta ese mes (también lo arrastrado de meses anteriores). Lo que se apruebe después va a la siguiente.
 // Presidencia: 1) pasa a firme lo que venció sin disputa; 2) remite a Placeta One lo aprobado del mes.
@@ -22,26 +23,18 @@ export const POST = responder(async (req) => {
   }
 
   if (b.simular) {
-    const { data } = await db().from("sil_solicitudes").select("id,dip,pz_decidido").eq("estado", "aprobada").lte("periodo", mes);
-    return { simulacion: true, periodo: mes, total: (data as any[]).length, pz: (data as any[]).reduce((a, x) => a + x.pz_decidido, 0) };
+    const { cfg, items } = await planificar({ mes });
+    return {
+      simulacion: true, periodo: mes, limite: cfg.limite_mensual_pz, modo: cfg.modo_limite,
+      total: items.filter((i) => i.pagar > 0).length, pz: items.reduce((t, i) => t + i.pagar, 0),
+      diferidos: cfg.modo_limite === "no_remunerar" ? 0 : items.reduce((t, i) => t + i.resto, 0),
+      perdidos: cfg.modo_limite === "no_remunerar" ? items.reduce((t, i) => t + i.resto, 0) : 0,
+    };
   }
   const falta = remisionLista();
   if (falta) throw new Error(falta);
-
-  const { data } = await db().from("sil_solicitudes")
-    .select("*, sil_tareas(titulo), sil_fases(titulo)").eq("estado", "aprobada").lte("periodo", mes);
-  const fallos: { id: string; error: string }[] = [];
-  let remitidas = 0;
-  for (const s of (data as any[]) ?? []) {
-    try {
-      const concepto = `SILP · ${s.sil_tareas.titulo}${s.sil_fases ? " — " + s.sil_fases.titulo : ""}`;
-      const ref = await registrarComplemento({ id: s.id, dip: s.dip, concepto, importe: s.pz_decidido });
-      await db().from("sil_solicitudes").update({ estado: "remitida", placetaone_ref: ref, remitida_en: ahora.toISOString() }).eq("id", s.id).eq("estado", "aprobada");
-      await auditar(y.dip, "remitir", "solicitud", s.id, { ref: referenciaExterna(s.id), pz: s.pz_decidido });
-      remitidas++;
-    } catch (e: any) { fallos.push({ id: s.id, error: e.message }); }
-  }
-  await db().from("sil_cierres").upsert({ periodo: mes, cerrado_por: y.dip, cerrado_en: ahora.toISOString(), remitidas }, { onConflict: "periodo" });
-  await auditar(y.dip, "cerrar", "nomina", mes, { remitidas, fallos: fallos.length });
-  return { periodo: mes, remitidas, fallos };
+  const r = await remitirPendientes({ actor: y.dip, mes });
+  await db().from("sil_cierres").upsert({ periodo: mes, cerrado_por: y.dip, cerrado_en: ahora.toISOString(), remitidas: r.remitidas }, { onConflict: "periodo" });
+  await auditar(y.dip, "cerrar", "nomina", mes, { remitidas: r.remitidas, fallos: r.fallos.length });
+  return { periodo: mes, ...r };
 });

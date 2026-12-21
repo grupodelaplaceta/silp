@@ -1,3 +1,4 @@
+import { comprobarLimite, config } from "@/lib/limite";
 import { sesion, responder, esMiembro, esResponsable, Prohibido } from "@/lib/sesion";
 import { db, auditar, hist } from "@/lib/db";
 import { pzValido } from "@/lib/dominio";
@@ -52,9 +53,11 @@ export const POST = responder(async (req) => {
     pz_fijo: fija && tipo === "pequena" ? b.pz : null,
     pz_propuesto: !fija && tipo === "pequena" ? b.pz : null,
     creada_por: y.dip,
+    via_agente: !!y.agente,
     fecha_limite: b.fecha_limite ? fechaOk(b.fecha_limite) : null,
   } as Record<string, unknown>;
   row.asignada_en = row.asignado_dip ? new Date().toISOString() : null;
+  if (row.asignado_dip === y.dip) await comprobarLimite(y.dip, Number(row.pz_fijo ?? row.pz_propuesto ?? 0), y.agente ? (await config()).descuento_agente_pct : 0);
   const { data, error } = await db().from("sil_tareas").insert(row).select().single();
   if (error) throw error;
   await auditar(y.dip, "crear", "tarea", (data as any).id, { titulo, tipo });

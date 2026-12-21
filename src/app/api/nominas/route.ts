@@ -1,7 +1,7 @@
 import { sesion, responder } from "@/lib/sesion";
 import { db } from "@/lib/db";
 import { conceptosPeriodo, recibosPeriodo, lecturaLista } from "@/lib/placetaone";
-import { periodo as mesActual } from "@/lib/dominio";
+import { periodo as mesActual, importeNeto } from "@/lib/dominio";
 
 // Nómina de la administración, leída de Placeta One (fuente de verdad del dinero).
 // Presidencia ve a todas las personas; el resto, solo la suya.
@@ -14,7 +14,7 @@ export const GET = responder(async (req) => {
   const mio = (d: string) => todos || d === y.dip;
 
   // Complementos de SILP ya firmes y aún no remitidos a Placeta One.
-  let q = db().from("sil_solicitudes").select("id,dip,pz_decidido,estado,periodo,sil_tareas(titulo),sil_fases(titulo)").lte("periodo", mes).eq("estado", "aprobada");
+  let q = db().from("sil_solicitudes").select("id,dip,pz_decidido,pz_pagado,descuento_pct,estado,periodo,sil_tareas(titulo),sil_fases(titulo)").lte("periodo", mes).eq("estado", "aprobada");
   if (!todos) q = q.eq("dip", y.dip);
   const { data: pend } = await q;
 

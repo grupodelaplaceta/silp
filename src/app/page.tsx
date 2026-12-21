@@ -9,7 +9,7 @@ type Sol = any; type Tarea = any; type Persona = { dip: string; nombre: string }
 const COLS = [["por_hacer", "Por hacer"], ["en_curso", "En curso"], ["hecha", "Hecha"]] as const;
 const ESTADO: Record<string, [string, string]> = {
   pendiente: ["En revisión", ""], en_plazo: ["Plazo de disputa", "warn"], en_disputa: ["En disputa", "warn"],
-  aprobada: ["Aprobada", "ok"], rechazada: ["Denegada", "bad"], remitida: ["En tu nómina", "ok"],
+  aprobada: ["Aprobada", "ok"], rechazada: ["Denegada", "bad"], remitida: ["En tu nómina", "ok"], sin_retribuir: ["Fuera del límite", "bad"],
 };
 const AREAS = [["tablero", "Tablero", "board"], ["proyectos", "Proyectos", "flag"], ["equipo", "Equipo", "users"]] as const;
 
@@ -427,11 +427,15 @@ function NuevaTarea({ yo, deps, run, cerrar, depIni }: any) {
 
 function MisPz({ sols, run }: { sols: Sol[]; run: any }) {
   const [disp, setDisp] = useState<Sol | null>(null);
+  const [cfg, setCfg] = useState<any>(null);
+  useEffect(() => { api("/api/config").then(setCfg).catch(() => {}); }, [sols.length]);
   if (!sols.length) return <div className="vacio">Aún no has enviado nada. Cuando termines una tarea, aparecerá aquí.</div>;
-  return <div className="lista">{sols.map((s) => (
+  return <div className="lista">
+    {cfg?.limite_mensual_pz != null && <div className="aviso">Este mes llevas <b>{cfg.usado} de {cfg.limite_mensual_pz} Pz</b> de complementos. {cfg.modo_limite === "diferir" ? "Lo que pase del límite se cobrará en la nómina siguiente." : cfg.modo_limite === "bloquear" ? "Al llegar al límite no podrás asumir ni enviar más tareas este mes." : "Lo que pase del límite no se retribuirá."}</div>}
+    {sols.map((s) => (
     <div className="card sol" key={s.id}>
       <div><h3>{s.sil_fases?.titulo ? `${s.sil_tareas.titulo} — ${s.sil_fases.titulo}` : s.sil_tareas.titulo}</h3><span className="muted">{s.sil_tareas.sil_departamentos.nombre}</span></div>
-      <div style={{ textAlign: "right" }}><span className={"chip " + ESTADO[s.estado][1]}>{ESTADO[s.estado][0]}</span><br />{pz(s.pz_decidido ?? s.pz_propuesto)}</div>
+      <div style={{ textAlign: "right" }}><span className={"chip " + ESTADO[s.estado][1]}>{ESTADO[s.estado][0]}</span><br />{pz(s.pz_decidido ?? s.pz_propuesto)}{s.descuento_pct > 0 && <><br /><span className="muted">−{s.descuento_pct} % por agente de IA</span></>}{s.pz_pagado > 0 && s.estado !== "remitida" && <><br /><span className="muted">{s.pz_pagado} Pz ya enviados</span></>}</div>
       {s.decidida_en && <a className="muted" style={{ gridColumn: "1/-1" }} href={`/api/documentos/resolucion/${s.id}`} target="_blank" rel="noopener">Ver comunicado de presidencia</a>}
       {s.estado === "en_plazo" && <>
         <p className="muted" style={{ gridColumn: "1/-1", margin: 0 }}>Presidencia {s.pz_decidido > 0 ? `ha ajustado el importe (propusiste ${s.pz_propuesto} Pz)` : "ha denegado la solicitud"}: «{s.motivo_decision}». Puedes disputar hasta el {fecha(s.disputa_hasta)}.</p>
@@ -485,6 +489,7 @@ function Revision({ sols, run }: { sols: Sol[]; run: any }) {
 function Personas({ deps, run, setErr }: any) {
   const [ps, setPs] = useState<any[]>([]);
   const [f, setF] = useState({ dip: "", nombre: "", email: "", pw: "", m: {} as Record<string, string> });
+  const [baja, setBaja] = useState<any>(null); const [info, setInfo] = useState("");
   const cargar = () => api("/api/personas").then((j) => setPs(j.personas)).catch((e) => setErr(e.message));
   useEffect(() => { cargar(); }, []);
   const guardar = () => run(async () => {
@@ -504,11 +509,31 @@ function Personas({ deps, run, setErr }: any) {
       <div><button className="btn ac" onClick={guardar}>Guardar</button></div>
     </div>
     <div className="lista">{ps.map((p) => (
-      <div className="card" key={p.dip}><div className="row" style={{ justifyContent: "space-between" }}><h3>{p.nombre}</h3>{p.es_presidencia && <span className="chip ok">Presidencia</span>}</div>
+      <div className="card" key={p.dip}><div className="row" style={{ justifyContent: "space-between" }}><h3>{p.nombre}</h3>{p.es_presidencia && <span className="chip ok">Presidencia</span>}{p.baja_en && <span className="chip bad">Contrato cerrado</span>}</div>
         <div className="row">{p.sil_membresias.map((m: any) => <span className="chip" key={m.departamento_id}>{deps.find((d: Dep) => d.id === m.departamento_id)?.nombre} · {m.rol}</span>)}
           {!p.sil_membresias.length && <span className="muted">Sin departamentos</span>}</div>
-        <div><button className="btn sm ghost" onClick={() => setF({ dip: p.dip, nombre: p.nombre, email: p.email ?? "", pw: "", m: Object.fromEntries(p.sil_membresias.map((m: any) => [m.departamento_id, m.rol])) })}>Editar</button></div></div>))}</div>
+        <div className="row">{!p.baja_en && <button className="btn sm ghost" onClick={() => setF({ dip: p.dip, nombre: p.nombre, email: p.email ?? "", pw: "", m: Object.fromEntries(p.sil_membresias.map((m: any) => [m.departamento_id, m.rol])) })}>Editar</button>}
+          {!p.es_presidencia && !p.baja_en && <button className="btn sm bad" onClick={() => setBaja(p)}>Cerrar contrato</button>}
+          {p.baja_en && <button className="btn sm ghost" onClick={() => run(async () => { await api("/api/personas/baja", "POST", { dip: p.dip, reincorporar: true }); await cargar(); })}>Reincorporar</button>}</div></div>))}</div>
+    {info && <div className="aviso">{info}</div>}
+    {baja && <Motivo titulo={`Cerrar el contrato de ${baja.nombre}`} boton="Cerrar contrato y enviar última nómina" cerrar={() => setBaja(null)} ok={(m) => run(async () => { const r = await api("/api/personas/baja", "POST", { dip: baja.dip, motivo: m }); setInfo(r.aviso ?? `Contrato cerrado. Enviados ${r.remitidas} complementos (${r.pz} Pz) a la última nómina, sin límite.`); await cargar(); })} />}
   </>);
+}
+
+function LimiteMensual({ setErr }: any) {
+  const [c, setC] = useState<any>(null); const [ok, setOk] = useState(false);
+  useEffect(() => { api("/api/config").then(setC).catch((e) => setErr(e.message)); }, []);
+  if (!c) return null;
+  const guardar = async () => { try { await api("/api/config", "PUT", { limite_mensual_pz: c.limite_mensual_pz === "" ? null : c.limite_mensual_pz, modo_limite: c.modo_limite, descuento_agente_pct: Number(c.descuento_agente_pct) }); setOk(true); setTimeout(() => setOk(false), 2000); } catch (e: any) { setErr(e.message); } };
+  const MODOS: [string, string][] = [["diferir", "Si se llega, lo que sobra pasa a la nómina siguiente"], ["bloquear", "Al llegar, no se pueden asumir ni enviar más tareas"], ["no_remunerar", "Al llegar, lo que sobra no se retribuye"]];
+  return <div className="card" style={{ maxWidth: 520, marginBottom: 18 }}>
+    <h3>Límite mensual de complementos</h3>
+    <label>Límite por persona y mes, en Pz (vacío = sin límite)<input inputMode="numeric" value={c.limite_mensual_pz ?? ""} onChange={(e) => setC({ ...c, limite_mensual_pz: e.target.value.replace(/\D/g, "") })} /></label>
+    <label>Qué hacer al alcanzarlo<select value={c.modo_limite} onChange={(e) => setC({ ...c, modo_limite: e.target.value })}>{MODOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+    <label>Descuento si la tarea se abre o realiza mediante un agente de IA (%)<input inputMode="numeric" value={c.descuento_agente_pct} onChange={(e) => setC({ ...c, descuento_agente_pct: e.target.value.replace(/\D/g, "") })} /></label>
+    <p className="muted" style={{ margin: 0 }}>Al cerrar el contrato de una persona se le envía todo lo pendiente en su última nómina, sea cual sea el límite.</p>
+    <div className="row"><button className="btn ac" onClick={guardar}>Guardar</button>{ok && <span className="muted">Guardado</span>}</div>
+  </div>;
 }
 
 function Cierre({ run, setErr }: any) {
@@ -518,12 +543,13 @@ function Cierre({ run, setErr }: any) {
   const simular = async () => { try { setSim((await api("/api/cierre", "POST", { periodo: mes, simular: true }))); setRes(null); } catch (e: any) { setErr(e.message); } };
   const remitir = async () => { try { setRes(await api("/api/cierre", "POST", { periodo: mes })); setSim(null); await run(async () => {}); } catch (e: any) { setErr(e.message); } };
   return (<>
-    <div className="hero"><h1>Cierre de mes</h1><p>Al emitir la nómina del mes, todo lo aprobado hasta entonces entra en Placeta One como complemento de actividad. Lo que se apruebe después irá a la nómina siguiente. Es idempotente: reenviar no duplica.</p></div>
+    <div className="hero"><h1>Cierre de mes</h1><p>Al emitir la nómina del mes, todo lo aprobado hasta entonces entra en Placeta One como complemento de actividad, respetando el límite mensual por persona. Lo que se apruebe después irá a la nómina siguiente. Es idempotente: reenviar no duplica.</p></div>
+    <LimiteMensual setErr={setErr} />
     <div className="card" style={{ maxWidth: 520 }}>
       <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>
       <div className="row"><button className="btn" onClick={simular}>Ver qué se enviará</button></div>
-      {sim && <><p><b>{sim.total}</b> complementos · <b>{sim.pz} Pz</b></p><button className="btn ac" disabled={!sim.total} onClick={remitir}>Remitir a Placeta One</button></>}
-      {res && <p>Remitidos: <b>{res.remitidas}</b>{res.fallos.length > 0 && <> · con error: <b>{res.fallos.length}</b> ({res.fallos[0].error})</>}</p>}
+      {sim && <><p><b>{sim.total}</b> complementos · <b>{sim.pz} Pz</b>{sim.diferidos > 0 && <> · <b>{sim.diferidos} Pz</b> pasan a la siguiente nómina por el límite</>}{sim.perdidos > 0 && <> · <b>{sim.perdidos} Pz</b> sin retribuir por el límite</>}</p><button className="btn ac" disabled={!sim.total && !sim.diferidos && !sim.perdidos} onClick={remitir}>Remitir a Placeta One</button></>}
+      {res && <p>Remitidos: <b>{res.remitidas}</b> ({res.pz} Pz){res.diferidas > 0 && <> · diferidos: <b>{res.diferidas} Pz</b></>}{res.perdidos > 0 && <> · sin retribuir: <b>{res.perdidos} Pz</b></>}{res.fallos.length > 0 && <> · con error: <b>{res.fallos.length}</b> ({res.fallos[0].error})</>}</p>}
     </div>
   </>);
 }

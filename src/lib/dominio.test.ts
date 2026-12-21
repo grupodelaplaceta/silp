@@ -55,3 +55,37 @@ test("si el mes ya se cerró, va a la siguiente (también en diciembre)", () => 
   assert.equal(periodoNomina(new Date("2027-03-28T10:00:00Z"), new Set(["2027-03"])), "2027-04");
   assert.equal(periodoNomina(new Date("2027-12-28T10:00:00Z"), new Set(["2027-12"])), "2028-01");
 });
+
+import { importeNeto, cabe, repartirLimite, destinoResto } from "./dominio.ts";
+test("descuento del 75 % deja el 25 %", () => {
+  assert.equal(importeNeto(100, 75), 25);
+  assert.equal(importeNeto(150, 0), 150);
+  assert.equal(importeNeto(30, 75), 8);
+});
+test("cabe bajo el límite", () => {
+  assert.equal(cabe(null, 9999, 500), true);
+  assert.equal(cabe(100, 60, 40), true);
+  assert.equal(cabe(100, 60, 41), false);
+  assert.equal(cabe(100, 100, 0), false);
+});
+test("el límite reparte y arrastra el resto", () => {
+  const r = repartirLimite([{ id: "a", dip: "X", restante: 60 }, { id: "b", dip: "X", restante: 60 }, { id: "c", dip: "Y", restante: 60 }], 100, {});
+  assert.deepEqual(r, [{ id: "a", pagar: 60, resto: 0 }, { id: "b", pagar: 40, resto: 20 }, { id: "c", pagar: 60, resto: 0 }]);
+});
+test("lo ya enviado ese mes cuenta", () => {
+  const r = repartirLimite([{ id: "a", dip: "X", restante: 50 }], 100, { X: 80 });
+  assert.deepEqual(r, [{ id: "a", pagar: 20, resto: 30 }]);
+  assert.equal(repartirLimite([{ id: "a", dip: "X", restante: 50 }], 100, { X: 100 })[0].pagar, 0);
+});
+test("la baja de contrato ignora el límite", () => {
+  const r = repartirLimite([{ id: "a", dip: "X", restante: 500 }], 100, { X: 100 }, new Set(["X"]));
+  assert.deepEqual(r, [{ id: "a", pagar: 500, resto: 0 }]);
+});
+test("sin límite se paga todo", () => {
+  assert.equal(repartirLimite([{ id: "a", dip: "X", restante: 9000 }], null, {})[0].pagar, 9000);
+});
+test("destino de lo que no cabe", () => {
+  assert.equal(destinoResto("diferir"), "diferir");
+  assert.equal(destinoResto("bloquear"), "diferir");
+  assert.equal(destinoResto("no_remunerar"), "descartar");
+});
