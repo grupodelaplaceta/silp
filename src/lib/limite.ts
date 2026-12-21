@@ -1,7 +1,8 @@
 import { db, auditar, hist } from "./db";
 import { Prohibido } from "./sesion";
 import { periodoNomina, repartirLimite, destinoResto, importeNeto, cabe, mesSiguiente, referenciaExterna, type ModoLimite, type Reparto } from "./dominio";
-import { asegurarComplemento, asignarComplemento } from "./placetaone";
+import { createHash } from "node:crypto";
+import { asignarComplementoContrato } from "./placetaone";
 
 export interface Config { limite_mensual_pz: number | null; modo_limite: ModoLimite; descuento_agente_pct: number }
 
@@ -65,7 +66,7 @@ export async function planificar(o: { mes: string; hasta?: string; solo?: string
 /** Nómina (contrato) de Placeta One a la que van los complementos de una persona: la fija presidencia, siempre de forma explícita. */
 async function destinoNomina(dip: string): Promise<string> {
   const { data } = await db().from("sil_destinos_nomina").select("retribucion").eq("dip", dip).maybeSingle();
-  if (!data) throw new Error("Presidencia aún no ha fijado a qué nómina se aplican sus complementos (Cierre de mes → Nómina de destino)");
+  if (!data) throw new Error("Presidencia aún no ha fijado a qué contrato de nómina se aplican sus complementos (Cierre de mes → Nómina de destino)");
   return (data as any).retribucion;
 }
 
@@ -92,14 +93,15 @@ export async function remitirPendientes(o: { actor: string; mes: string; hasta?:
     if (it.pagar > 0) porDip.set(it.s.dip, [...(porDip.get(it.s.dip) ?? []), it]);
     else { try { await aplicar(it); } catch (e: any) { fallos.push({ id: it.s.id, error: e.message }); } }
   }
-  let complemento: string | null = null;
   for (const [dip, its] of porDip) {
     let asig: string;
     try {
-      const retribucion = await destinoNomina(dip);
-      complemento ??= await asegurarComplemento();
+      const contrato = await destinoNomina(dip);
       const total = its.reduce((t, i) => t + i.pagar, 0);
-      asig = await asignarComplemento({ retribucion, complemento, importe: total, mes: o.mes, motivo: `SILP ${o.mes}: ${its.length} complemento(s) de actividad${its.some((i) => i.s.descuento_pct) ? " (con descuento por agente de IA)" : ""}` });
+      // Referencia estable: mismo conjunto de solicitudes e importes => misma referencia, así un reintento no duplica.
+      const huella = createHash("sha1").update(its.map((i) => `${i.s.id}:${i.pagar}`).sort().join("|")).digest("hex").slice(0, 12);
+      asig = await asignarComplementoContrato({ contrato, periodo: o.mes, concepto: `Actividad SILP ${o.mes}`, importe: total, ref: `silp:${dip}:${o.mes}:${huella}`,
+        motivo: `SILP ${o.mes}: ${its.length} complemento(s) de actividad${its.some((i) => i.s.descuento_pct) ? " (con descuento por agente de IA)" : ""}` });
     } catch (e: any) { for (const it of its) fallos.push({ id: it.s.id, error: e.message }); continue; }
     for (const it of its) {
       try {

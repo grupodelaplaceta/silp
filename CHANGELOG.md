@@ -1,5 +1,8 @@
 # Cambios
 
+## 0.4.0
+- Los complementos se asignan a los contratos de nómina de empresa de Placeta One (migración 0124 allí), no a retribuciones de entidad. La pantalla Nómina lee esos contratos.
+
 ## 0.3.1
 - Las tareas pequeñas enviadas y validadas se cierran y pasan a «Cerradas»; si se deniegan, reaparecen en el tablero.
 

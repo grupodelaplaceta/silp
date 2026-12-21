@@ -1,6 +1,6 @@
 import { sesion, responder } from "@/lib/sesion";
 import { db } from "@/lib/db";
-import { conceptosPeriodo, recibosPeriodo, lecturaLista } from "@/lib/placetaone";
+import { contratosNomina, lecturaLista } from "@/lib/placetaone";
 import { periodo as mesActual, importeNeto } from "@/lib/dominio";
 import { planificar } from "@/lib/limite";
 
@@ -26,8 +26,19 @@ export const GET = responder(async (req) => {
   if (!lecturaLista()) aviso = "Placeta One no está conectado todavía (faltan PLACETAONE_API_KEY y PLACETAONE_EMPRESA_ID).";
   else {
     try {
-      const [c, r] = await Promise.all([conceptosPeriodo(mes), recibosPeriodo(mes)]);
-      previsto = c.filter((x) => mio(x.persona)); pagado = r.filter((x) => mio(x.persona));
+      // Nómina del mes `mes`: la que se paga el mes siguiente (día de pago). Salario base + complementos ya asignados; lo pagado, de las nóminas emitidas.
+      for (const k of await contratosNomina()) {
+        if (!k.persona || !mio(k.persona)) continue;
+        const pagada = k.nominas.find((n) => n.periodo === mes);
+        if (pagada) {
+          pagado.push({ persona: k.persona, tipo: "salario", concepto: `Nómina pagada el ${pagada.fecha} (neto)`, importe: pagada.neto });
+          previsto.push({ persona: k.persona, tipo: "retribucion", concepto: "Salario base", importe: pagada.bruto - pagada.complementos });
+          if (pagada.complementos > 0) previsto.push({ persona: k.persona, tipo: "complemento", concepto: "Complementos de actividad (ya pagados)", importe: pagada.complementos });
+        } else if (k.estado === "active" && k.periodo_proximo <= mes) {
+          previsto.push({ persona: k.persona, tipo: "retribucion", concepto: "Salario base", importe: k.bruto });
+          for (const c of k.complementos.filter((x) => x.periodo === mes && !x.pagado)) previsto.push({ persona: k.persona, tipo: "complemento", concepto: c.concepto, importe: c.importe });
+        }
+      }
     } catch (e: any) { aviso = e.message; }
   }
   const dips = [...new Set([...previsto, ...pagado, ...((pend as any[]) ?? []), ...((rev as any[]) ?? [])].map((x: any) => x.persona ?? x.dip))];

@@ -590,7 +590,7 @@ function Destinos({ setErr }: any) {
     <h3>Nómina de destino de los complementos</h3>
     <p className="muted" style={{ margin: 0 }}>Fija, persona a persona, a qué nómina de Placeta One ({d.periodo}) se suman sus complementos de SILP. Hasta que no se fije, sus complementos no se envían.</p>
     {d.aviso && <div className="aviso">{d.aviso}</div>}
-    {d.sin_id && <div className="aviso">Placeta One aún no devuelve el identificador de cada nómina (falta aplicar la migración 0123 allí). Mientras tanto puedes pegar el identificador del contrato a mano.</div>}
+    {d.sin_id && <div className="aviso">Placeta One no devuelve contratos.</div>}
     {faltan > 0 && <div className="aviso"><b>{faltan}</b> {faltan === 1 ? "persona sin nómina fijada" : "personas sin nómina fijada"}.</div>}
     {d.personas.map((p: any) => {
       const conId = p.nominas.filter((n: any) => n.retribucion);
@@ -798,7 +798,7 @@ function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
       <div className="lista">{personas.map((p) => (
         <section className="card" key={p.dip}>
           <div className="row" style={{ justifyContent: "space-between" }}><h3>{p.nombre}</h3>
-            {p.pagado.length > 0 && <button className="btn sm ghost" onClick={() => abrirPdf(p.dip)}>Recibo PDF</button>}</div>
+            </div>
           <table className="tabla"><tbody>
             {p.previsto.map((x: any, i: number) => <tr key={"v" + i}><td><span className="chip">{x.tipo === "retribucion" ? "Retribución" : "Complemento"}</span></td><td>{x.concepto}</td><td className="der">{eur(x.importe)}</td></tr>)}
             {p.silp.map((x: any) => <tr key={x.id}><td><span className="chip warn">SILP</span></td><td>{x.concepto}<br /><span className="muted">{x.descuento_pct > 0 ? `${x.bruto} Pz −${x.descuento_pct} % por agente de IA = ${x.neto} Pz` : `${x.bruto} Pz`}{x.resto > 0 ? ` · ${x.resto} Pz no entran este mes por el límite` : ""}</span></td><td className="der">{eur(x.importe)}</td></tr>)}
