@@ -66,7 +66,7 @@ export default function App() {
   const nombre = useCallback((dip?: string | null) => gente.find((p) => p.dip === dip)?.nombre ?? (dip ? dip : "Sin asignar"), [gente]);
 
   if (login) return <Login onOk={entrar} />;
-  if (fatal) return <main className="main"><div className="hero"><h1>SILP</h1><p>{fatal}</p></div></main>;
+  if (fatal) return <main className="main"><div className="hero"><h1>SILP</h1><p>{fatal}</p><p><button className="btn" onClick={async () => { await auth().signOut(); location.reload(); }}>Cerrar sesión</button></p></div></main>;
   if (!yo) return <main className="main"><p className="muted">Cargando…</p></main>;
 
   const pendientes = sols.filter((s) => s.estado === "pendiente" || s.estado === "en_disputa").length;

@@ -26,9 +26,12 @@ async function personaDeSesion(req: Request): Promise<string | null> {
   if (h.startsWith("Bearer ") && !h.startsWith("Bearer sil_")) {
     const { data, error } = await db().auth.getUser(h.slice(7));
     const email = data?.user?.email?.toLowerCase();
-    if (error || !email || !data.user?.email_confirmed_at) return null;
-    const { data: p } = await db().from("sil_personas").select("dip").ilike("email", email).maybeSingle();
-    return (p as any)?.dip ?? null;
+    if (error || !email) { console.error("[silp] getUser:", error?.message); return null; }
+    if (!data.user?.email_confirmed_at) throw new Prohibido("Tu correo no está confirmado en Supabase Auth (marca «Auto confirm» al crear el usuario).");
+    const { data: p, error: pe } = await db().from("sil_personas").select("dip").ilike("email", email).maybeSingle();
+    if (pe) throw new Error("Base de datos: " + pe.message + " (¿aplicaste las migraciones 0001 a 0005?)");
+    if (!p) throw new Prohibido(`Has iniciado sesión como ${email}, pero ese correo aún no está dado de alta en SILP. Pide a presidencia que te añada (o, si eres presidencia, inserta tu fila en sil_personas con ese correo).`);
+    return (p as any).dip;
   }
   if (process.env.NODE_ENV !== "production" && process.env.SIL_DEV_DIP) return process.env.SIL_DEV_DIP;
   return null;
