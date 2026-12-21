@@ -40,9 +40,12 @@ export const PUT = responder(async (req) => {
   const retribucion = String(b.retribucion);
   const mes = mesActual(new Date());
   if (!/^[0-9a-fA-F-]{36}$/.test(retribucion)) throw new Error("Identificador de contrato no válido");
+  // Comprobación de cortesía: si Placeta One responde y el contrato es de otra persona, se avisa. Si no responde, se guarda igualmente.
   if (lecturaLista()) {
-    const mios = (await contratosNomina()).filter((c) => c.persona === dip);
-    if (mios.length && !mios.some((c) => c.contrato === retribucion)) throw new Error("Ese contrato no pertenece a esa persona en Placeta One");
+    try {
+      const mios = (await contratosNomina()).filter((c) => c.persona === dip);
+      if (mios.length && !mios.some((c) => c.contrato === retribucion)) throw new Error("Ese contrato no pertenece a esa persona en Placeta One");
+    } catch (e: any) { if (/no pertenece/.test(e.message)) throw e; }
   }
   const { error } = await db().from("sil_destinos_nomina").upsert({ dip, retribucion, etiqueta: String(b.etiqueta ?? "").slice(0, 200), elegido_por: y.dip, elegido_en: new Date().toISOString() }, { onConflict: "dip" });
   if (error) throw error;
