@@ -27,7 +27,13 @@ export const GET = responder(async (req) => {
   else {
     try {
       // Nómina del mes `mes`: la que se paga el mes siguiente (día de pago). Salario base + complementos ya asignados; lo pagado, de las nóminas emitidas.
-      for (const k of await contratosNomina()) {
+      // El contrato que Presidencia fijó manda sobre el DIP que devuelva Placeta One.
+      const { data: dest } = await db().from("sil_destinos_nomina").select("dip,retribucion");
+      const porContrato = new Map(((dest as any[]) ?? []).map((d) => [d.retribucion, d.dip]));
+      const lista = await contratosNomina();
+      if (!lista.length) aviso = "Placeta One no devuelve ningún contrato de la empresa: revisa PLACETAONE_EMPRESA_ID, el permiso nominas:read y que la migración 0124 esté aplicada.";
+      for (const k0 of lista) {
+        const k = { ...k0, persona: porContrato.get(k0.contrato) ?? k0.persona };
         if (!k.persona || !mio(k.persona)) continue;
         const pagada = k.nominas.find((n) => n.periodo === mes);
         if (pagada) {
