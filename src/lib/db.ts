@@ -1,10 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
-let c: ReturnType<typeof createClient> | null = null;
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+let c: SupabaseClient<any> | null = null;
 export function db() {
   if (!c) {
     const u = process.env.SUPABASE_URL, k = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!u || !k) throw new Error("Falta configurar Supabase");
-    c = createClient(u, k, { auth: { persistSession: false } });
+    c = createClient<any>(u, k, { auth: { persistSession: false } });
   }
   return c;
 }

@@ -59,8 +59,10 @@ export function responder(fn: (req: Request, ctx: any) => Promise<unknown>) {
   return async (req: Request, ctx: any) => {
     try { return NextResponse.json(await fn(req, ctx)); }
     catch (e: any) {
-      const status = e instanceof Prohibido ? e.status : 400;
-      return NextResponse.json({ error: e?.message ?? "Error" }, { status: status });
+      const esProhibido = e instanceof Prohibido;
+      const config = /Falta configurar/.test(e?.message ?? "");
+      if (!esProhibido) console.error("[silp]", e?.message ?? e);
+      return NextResponse.json({ error: config ? "El servidor no está configurado: faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en Vercel" : (e?.message ?? "Error") }, { status: esProhibido ? e.status : config ? 503 : 400 });
     }
   };
 }
