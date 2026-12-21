@@ -230,3 +230,4 @@ dialog[open]::backdrop{animation:fundido .2s ease}
 .yo .salir{margin-left:auto;width:32px;height:32px;background:rgba(255,255,255,.08);border-color:transparent;color:#fff}
 .yo .salir:hover{background:rgba(255,255,255,.18)}
 .yo .salir .ico{width:16px;height:16px}
+.tabla{width:100%;border-collapse:collapse;font-size:14px}.tabla td{padding:7px 4px;border-bottom:1px solid var(--pale);vertical-align:top}.tabla .der{text-align:right;white-space:nowrap;font-weight:700}

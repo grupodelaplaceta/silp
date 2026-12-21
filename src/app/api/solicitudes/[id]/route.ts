@@ -1,7 +1,8 @@
 import { sesion, responder, Prohibido, soloHumano } from "@/lib/sesion";
 import { db, auditar, hist } from "@/lib/db";
-import { transicion, periodo, type Accion, type Solicitud } from "@/lib/dominio";
+import { transicion, periodoNomina, type Accion, type Solicitud } from "@/lib/dominio";
 
+async function cerrados() { const { data } = await db().from("sil_cierres").select("periodo"); return new Set(((data as any[]) ?? []).map((x) => x.periodo as string)); }
 const DIAS = Number(process.env.SIL_DIAS_DISPUTA || 7);
 const PRESIDENCIA = new Set(["aprobar", "modificar", "denegar", "resolver"]);
 const PERSONA = new Set(["aceptar", "disputar"]);
@@ -27,7 +28,7 @@ export const POST = responder(async (req, { params }) => {
   const nuevo = transicion(ant, { t, pz: b.pz } as Accion, ahora, DIAS);
   const cambios: Record<string, unknown> = {
     estado: nuevo.estado, pz_decidido: nuevo.pz_decidido, disputa_hasta: nuevo.disputa_hasta,
-    periodo: nuevo.estado === "aprobada" ? periodo(ahora) : null,
+    periodo: nuevo.estado === "aprobada" ? periodoNomina(ahora, await cerrados()) : null,
   };
   if (PRESIDENCIA.has(t)) { cambios.decidida_por = y.dip; cambios.decidida_en = ahora.toISOString(); cambios.motivo_decision = motivo || s.motivo_decision; }
   if (t === "disputar") cambios.motivo_disputa = motivo;

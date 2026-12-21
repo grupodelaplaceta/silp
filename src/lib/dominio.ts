@@ -99,3 +99,14 @@ export function periodo(d: Date): string {
 
 /** Referencia idempotente para Placeta One. */
 export const referenciaExterna = (id: string) => `sil:${id}`;
+
+export function mesSiguiente(p: string): string {
+  const [a, m] = p.split("-").map(Number);
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
+}
+/** Nómina a la que entra un complemento que queda firme en `d`: la del mes si su cierre aún no se hizo; si no, la siguiente (y así sucesivamente). */
+export function periodoNomina(d: Date, cerrados: Set<string>): string {
+  let p = periodo(d);
+  while (cerrados.has(p)) p = mesSiguiente(p);
+  return p;
+}

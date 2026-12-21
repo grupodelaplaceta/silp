@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transicion, periodo, type Solicitud } from "./dominio.ts";
+import { transicion, periodo, periodoNomina, type Solicitud } from "./dominio.ts";
 
 const base: Solicitud = { estado: "pendiente", pz_propuesto: 50, pz_decidido: null, disputa_hasta: null };
 const t0 = new Date("2027-03-10T10:00:00Z");
@@ -47,4 +47,11 @@ test("remitir solo lo aprobado", () => {
 });
 test("periodo usa hora de Madrid", () => {
   assert.equal(periodo(new Date("2027-01-31T23:30:00Z")), "2027-02");
+});
+test("el complemento entra en la nómina del mes si no está cerrada", () => {
+  assert.equal(periodoNomina(new Date("2027-03-10T10:00:00Z"), new Set()), "2027-03");
+});
+test("si el mes ya se cerró, va a la siguiente (también en diciembre)", () => {
+  assert.equal(periodoNomina(new Date("2027-03-28T10:00:00Z"), new Set(["2027-03"])), "2027-04");
+  assert.equal(periodoNomina(new Date("2027-12-28T10:00:00Z"), new Set(["2027-12"])), "2028-01");
 });

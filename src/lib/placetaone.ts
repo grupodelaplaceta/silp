@@ -21,3 +21,31 @@ export async function registrarComplemento(s: { id: string; dip: string; concept
   if (!r.ok && !duplicada) throw new Error(`Placeta One: ${j?.error ?? r.status}`);
   return ref;
 }
+
+// ---- Lectura de nóminas (requiere el permiso nominas:read en la clave de Placeta One) ----
+const base = () => (process.env.PLACETAONE_URL || "https://one.laplaceta.org").replace(/\/$/, "");
+// Identificador de la entidad en Placeta One (el mismo que usa Nexe).
+const empresa = () => process.env.PLACETAONE_EMPRESA_ID || "";
+export const lecturaLista = () => !!process.env.PLACETAONE_API_KEY && !!empresa();
+
+async function get(path: string): Promise<Response> {
+  return fetch(`${base()}/api/v1/bk/empresas/${empresa()}/nomina/${path}`, { headers: { "x-api-key": process.env.PLACETAONE_API_KEY! }, cache: "no-store" });
+}
+export interface Concepto { persona: string; tipo: string; concepto: string; importe: number }
+export interface Recibo { persona: string; tipo: string; concepto: string; importe: number; tx: string }
+
+export async function conceptosPeriodo(periodo: string): Promise<Concepto[]> {
+  const r = await get(`conceptos?periodo=${encodeURIComponent(periodo)}`);
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Placeta One: ${j?.error ?? r.status}`);
+  return j.conceptos ?? [];
+}
+export async function recibosPeriodo(periodo: string): Promise<Recibo[]> {
+  const r = await get(`recibos?periodo=${encodeURIComponent(periodo)}`);
+  const j: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Placeta One: ${j?.error ?? r.status}`);
+  return j.recibos ?? [];
+}
+export async function reciboPdf(periodo: string, dip: string): Promise<Response> {
+  return get(`recibos?periodo=${encodeURIComponent(periodo)}&dip=${encodeURIComponent(dip)}&formato=pdf`);
+}

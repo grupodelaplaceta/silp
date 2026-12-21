@@ -43,7 +43,7 @@ h2{font-size:17pt;margin:18px 0 8px}h3{font-size:12pt;margin:16px 0 4px}
 <li><span class="k">Importe resuelto:</span> ${s.pz_decidido ?? 0} Pz${cambia ? "" : " (sin cambios)"}</li></ul>
 ${s.motivo_decision ? `<h3>2. Motivo</h3><p>${esc(s.motivo_decision)}</p>` : ""}
 <h3>${s.motivo_decision ? 3 : 2}. Qué puedes hacer</h3>
-<p>${s.estado === "en_plazo" ? `Puedes aceptar la decisión o disputarla desde el SILP hasta el ${fechaLarga(new Date(s.disputa_hasta))}. Si no respondes, se dará por aceptada.` : s.estado === "en_disputa" ? "Presidencia resolverá tu disputa; su decisión será definitiva." : s.estado === "rechazada" ? "La decisión es firme." : "El importe se añadirá como complemento de actividad en tu nómina de la administración en Placeta One al cierre del mes."}</p>
+<p>${s.estado === "en_plazo" ? `Puedes aceptar la decisión o disputarla desde el SILP hasta el ${fechaLarga(new Date(s.disputa_hasta))}. Si no respondes, se dará por aceptada.` : s.estado === "en_disputa" ? "Presidencia resolverá tu disputa; su decisión será definitiva." : s.estado === "rechazada" ? "La decisión es firme." : `El importe se añadirá como complemento de actividad en tu nómina de la administración en Placeta One${s.periodo ? " de " + s.periodo : ""}. Si esa nómina ya se hubiera emitido, entrará en la siguiente.`}</p>
 <h3>Reflexión final</h3><p>Gracias por tu implicación en la administración de La Placeta.</p>
 <p>Un gran abrazo,<br><span class="k">${esc(firma)}</span><br>Presidente de Grupo de La Placeta</p>
 <div class="pie">Grupo de La Placeta · Asociación sin ánimo de lucro · Tarragona · NIF G27566900<br>junta@laplaceta.org · laplaceta.org</div></html>`;

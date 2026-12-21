@@ -3,6 +3,7 @@ import { db, auditar } from "@/lib/db";
 import { transicion, periodo, referenciaExterna } from "@/lib/dominio";
 import { registrarComplemento, remisionLista } from "@/lib/placetaone";
 
+// Al emitir la nómina de un mes entra todo lo aprobado hasta ese mes (también lo arrastrado de meses anteriores). Lo que se apruebe después va a la siguiente.
 // Presidencia: 1) pasa a firme lo que venció sin disputa; 2) remite a Placeta One lo aprobado del mes.
 export const POST = responder(async (req) => {
   const y = await sesion(req);
@@ -16,19 +17,19 @@ export const POST = responder(async (req) => {
   const { data: venc } = await db().from("sil_solicitudes").select("*").eq("estado", "en_plazo").lt("disputa_hasta", ahora.toISOString());
   for (const s of (venc as any[]) ?? []) {
     const n = transicion(s, { t: "vencer" }, ahora);
-    await db().from("sil_solicitudes").update({ estado: n.estado, disputa_hasta: null, periodo: n.estado === "aprobada" ? periodo(ahora) : null }).eq("id", s.id).eq("estado", "en_plazo");
+    await db().from("sil_solicitudes").update({ estado: n.estado, disputa_hasta: null, periodo: n.estado === "aprobada" ? mes : null }).eq("id", s.id).eq("estado", "en_plazo");
     await auditar(y.dip, "vencer", "solicitud", s.id, { a: n.estado });
   }
 
   if (b.simular) {
-    const { data } = await db().from("sil_solicitudes").select("id,dip,pz_decidido").eq("estado", "aprobada").eq("periodo", mes);
+    const { data } = await db().from("sil_solicitudes").select("id,dip,pz_decidido").eq("estado", "aprobada").lte("periodo", mes);
     return { simulacion: true, periodo: mes, total: (data as any[]).length, pz: (data as any[]).reduce((a, x) => a + x.pz_decidido, 0) };
   }
   const falta = remisionLista();
   if (falta) throw new Error(falta);
 
   const { data } = await db().from("sil_solicitudes")
-    .select("*, sil_tareas(titulo), sil_fases(titulo)").eq("estado", "aprobada").eq("periodo", mes);
+    .select("*, sil_tareas(titulo), sil_fases(titulo)").eq("estado", "aprobada").lte("periodo", mes);
   const fallos: { id: string; error: string }[] = [];
   let remitidas = 0;
   for (const s of (data as any[]) ?? []) {
@@ -40,5 +41,7 @@ export const POST = responder(async (req) => {
       remitidas++;
     } catch (e: any) { fallos.push({ id: s.id, error: e.message }); }
   }
+  await db().from("sil_cierres").upsert({ periodo: mes, cerrado_por: y.dip, cerrado_en: ahora.toISOString(), remitidas }, { onConflict: "periodo" });
+  await auditar(y.dip, "cerrar", "nomina", mes, { remitidas, fallos: fallos.length });
   return { periodo: mes, remitidas, fallos };
 });

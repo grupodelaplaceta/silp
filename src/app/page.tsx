@@ -83,6 +83,7 @@ export default function App() {
     vista = d ? <DepVista d={d} area={b || "tablero"} {...ctx} /> : null;
   }
   else if (v === "pz") { titulo = "Mis Pz"; vista = <><Cab t="Mis Pz" p="Lo que has enviado y en qué estado está." /><MisPz sols={sols.filter((s) => s.dip === yo.dip)} run={run} /></>; }
+  else if (v === "nomina") { titulo = "Nómina"; vista = <Nomina yo={yo} setErr={setErr} />; }
   else if (v === "agentes") { titulo = "Agentes de IA"; vista = <Agentes setErr={setErr} />; }
   else if (v === "tipos" && yo.presidencia) { titulo = "Tipos de tarea"; vista = <Tipos deps={deps} setErr={setErr} />; }
   else if (v === "revision" && yo.presidencia) { titulo = "Revisión"; vista = <Revision sols={sols} run={run} />; }
@@ -105,6 +106,7 @@ export default function App() {
           <p className="grp">Mi espacio</p>
           <button aria-current={activo("tablero")} onClick={() => ir("tablero")}><Ico n="board" />Mi tablero</button>
           <button aria-current={activo("pz")} onClick={() => ir("pz")}><Ico n="coin" />Mis Pz</button>
+          <button aria-current={activo("nomina")} onClick={() => ir("nomina")}><Ico n="doc" />Nómina</button>
           <button aria-current={activo("agentes")} onClick={() => ir("agentes")}><Ico n="bot" />Agentes de IA</button>
           <p className="grp">Departamentos</p>
           {visibles.map((d) => {
@@ -149,7 +151,7 @@ const ICONOS: Record<string, string> = {
   bot: "M12 3v3m-6 4h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zm3 4v1m6-1v1", chev: "M9 6l6 6-6 6",
   check: "M5 12l5 5L20 7", tag: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01", users: "M8 11a3 3 0 100-6 3 3 0 000 6zm8 0a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5m2-5c3 0 6 2 6 5",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4", menu: "M4 7h16M4 12h16M4 17h16", bell: "M6 17V11a6 6 0 1112 0v6l2 2H4zm4 3a2 2 0 004 0",
-  key: "M15 7a4 4 0 11-3.9 4.9L4 19v-3H1v-3h3l5.1-5.1A4 4 0 0115 7zm1 1h.01", out: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 100 14 7 7 0 000-14zm9 16l-4-4", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", flag: "M5 21V4m0 0h12l-2 4 2 4H5",
+  key: "M15 7a4 4 0 11-3.9 4.9L4 19v-3H1v-3h3l5.1-5.1A4 4 0 0115 7zm1 1h.01", doc: "M7 3h7l4 4v14H7zM14 3v5h4M10 13h5M10 17h5", out: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 100 14 7 7 0 000-14zm9 16l-4-4", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01", flag: "M5 21V4m0 0h12l-2 4 2 4H5",
 };
 function Ico({ n, cls }: { n: string; cls?: string }) {
   return <svg className={"ico " + (cls ?? "")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONOS[n]} /></svg>;
@@ -516,7 +518,7 @@ function Cierre({ run, setErr }: any) {
   const simular = async () => { try { setSim((await api("/api/cierre", "POST", { periodo: mes, simular: true }))); setRes(null); } catch (e: any) { setErr(e.message); } };
   const remitir = async () => { try { setRes(await api("/api/cierre", "POST", { periodo: mes })); setSim(null); await run(async () => {}); } catch (e: any) { setErr(e.message); } };
   return (<>
-    <div className="hero"><h1>Cierre de mes</h1><p>Lo aprobado y firme del mes pasa a la nómina de la administración en Placeta One como complemento de actividad. Es idempotente: reenviar no duplica.</p></div>
+    <div className="hero"><h1>Cierre de mes</h1><p>Al emitir la nómina del mes, todo lo aprobado hasta entonces entra en Placeta One como complemento de actividad. Lo que se apruebe después irá a la nómina siguiente. Es idempotente: reenviar no duplica.</p></div>
     <div className="card" style={{ maxWidth: 520 }}>
       <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>
       <div className="row"><button className="btn" onClick={simular}>Ver qué se enviará</button></div>
@@ -623,4 +625,56 @@ function CambiarPw({ cerrar }: { cerrar: () => void }) {
     <div className="row"><button className="btn ghost" onClick={cerrar}>Cancelar</button>
       <button className="btn ac" disabled={!ok} onClick={async () => { const { error } = await auth().updateUser({ password: a }); if (error) setM("No se pudo cambiar: " + error.message); else cerrar(); }}>Guardar</button></div>
   </Dlg>;
+}
+
+
+/* ---------- Nómina (datos de Placeta One) ---------- */
+const eur = (n: number) => `${Number(n).toLocaleString("es-ES", { maximumFractionDigits: 2 })} Pz`;
+function Nomina({ yo, setErr }: { yo: Yo; setErr: (m: string) => void }) {
+  const [mes, setMes] = useState(new Date().toISOString().slice(0, 7));
+  const [todos, setTodos] = useState(false);
+  const [d, setD] = useState<any>(null);
+  useEffect(() => { setD(null); api(`/api/nominas?periodo=${mes}${todos ? "&todos=1" : ""}`).then(setD).catch((e) => setErr(e.message)); }, [mes, todos, setErr]);
+  const tot = (xs: any[]) => xs.reduce((a, x) => a + Number(x.importe), 0);
+  const personas = useMemo(() => {
+    if (!d) return [] as any[];
+    const m = new Map<string, any>();
+    const get = (x: any) => { if (!m.has(x.persona)) m.set(x.persona, { dip: x.persona, nombre: x.nombre, previsto: [], pagado: [], silp: [] }); return m.get(x.persona); };
+    d.previsto.forEach((x: any) => get(x).previsto.push(x)); d.pagado.forEach((x: any) => get(x).pagado.push(x)); d.silp_pendiente.forEach((x: any) => get(x).silp.push(x));
+    return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [d]);
+  const abrirPdf = async (dip: string) => {
+    const { data } = await auth().getSession();
+    const r = await fetch(`/api/nominas/recibo?periodo=${mes}&dip=${dip}`, { headers: data.session ? { authorization: `Bearer ${data.session.access_token}` } : {} });
+    if (!r.ok) { setErr(await r.text()); return; }
+    window.open(URL.createObjectURL(await r.blob()), "_blank");
+  };
+  return (<>
+    <Cab t="Nómina" p="La nómina de la administración se gestiona y se paga en Placeta One. Aquí la ves, con los complementos de actividad de SILP.">
+      {yo.presidencia && <div className="tabs" style={{ margin: 0 }}><button className="tab" aria-pressed={!todos} onClick={() => setTodos(false)}>La mía</button><button className="tab" aria-pressed={todos} onClick={() => setTodos(true)}>Toda la administración</button></div>}
+      <input type="month" aria-label="Mes" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} style={{ width: "auto" }} />
+    </Cab>
+    {!d ? <p className="muted">Cargando…</p> : <>
+      {d.aviso && <div className="aviso">{d.aviso}</div>}
+      <div className="kpis">
+        <div className="kpi"><span className="muted">Previsto en Placeta One</span><b>{eur(tot(d.previsto))}</b></div>
+        <div className="kpi"><span className="muted">Pagado</span><b>{eur(tot(d.pagado))}</b></div>
+        <div className="kpi"><span className="muted">Complementos SILP por remitir</span><b>{eur(tot(d.silp_pendiente))}</b></div>
+      </div>
+      {personas.length === 0 && <div className="vacio">No hay movimientos de nómina en este periodo.</div>}
+      <div className="lista">{personas.map((p) => (
+        <section className="card" key={p.dip}>
+          <div className="row" style={{ justifyContent: "space-between" }}><h3>{p.nombre}</h3>
+            {p.pagado.length > 0 && <button className="btn sm ghost" onClick={() => abrirPdf(p.dip)}>Recibo PDF</button>}</div>
+          <table className="tabla"><tbody>
+            {p.previsto.map((x: any, i: number) => <tr key={"v" + i}><td><span className="chip">{x.tipo === "retribucion" ? "Retribución" : "Complemento"}</span></td><td>{x.concepto}</td><td className="der">{eur(x.importe)}</td></tr>)}
+            {p.silp.map((x: any) => <tr key={x.id}><td><span className="chip warn">Por remitir</span></td><td>{x.concepto}<br /><span className="muted">Entrará en la nómina de {x.entra_en}</span></td><td className="der">{eur(x.importe)}</td></tr>)}
+            {p.previsto.length + p.silp.length === 0 && <tr><td colSpan={3} className="muted">Sin conceptos previstos.</td></tr>}
+          </tbody></table>
+          {p.pagado.length > 0 && <><span className="muted">Pagado este mes</span><table className="tabla"><tbody>
+            {p.pagado.map((x: any, i: number) => <tr key={"p" + i}><td><span className="chip ok">Pagado</span></td><td>{x.concepto}</td><td className="der">{eur(x.importe)}</td></tr>)}
+          </tbody></table></>}
+        </section>))}</div>
+    </>}
+  </>);
 }
