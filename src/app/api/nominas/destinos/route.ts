@@ -41,9 +41,10 @@ export const PUT = responder(async (req) => {
   }
   const retribucion = String(b.retribucion);
   const mes = mesActual(new Date());
+  if (!/^[0-9a-fA-F-]{36}$/.test(retribucion)) throw new Error("Identificador de nómina no válido");
   if (lecturaLista()) {
-    const ok = (await conceptosPeriodo(mes)).some((c) => c.persona === dip && c.tipo === "retribucion" && c.retribucion === retribucion);
-    if (!ok) throw new Error("Esa nómina no pertenece a esa persona en Placeta One");
+    const filas = (await conceptosPeriodo(mes)).filter((c) => c.persona === dip && c.tipo === "retribucion" && c.retribucion);
+    if (filas.length && !filas.some((c) => c.retribucion === retribucion)) throw new Error("Esa nómina no pertenece a esa persona en Placeta One");
   }
   const { error } = await db().from("sil_destinos_nomina").upsert({ dip, retribucion, etiqueta: String(b.etiqueta ?? "").slice(0, 200), elegido_por: y.dip, elegido_en: new Date().toISOString() }, { onConflict: "dip" });
   if (error) throw error;

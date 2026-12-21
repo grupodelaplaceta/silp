@@ -111,6 +111,7 @@ export default function App() {
   else if (v === "tipos" && yo.presidencia) { titulo = "Tipos de tarea"; vista = <Tipos deps={deps} setErr={setErr} />; }
   else if (v === "revision" && yo.presidencia) { titulo = "Revisión"; vista = <Revision sols={sols} run={run} />; }
   else if (v === "personas" && yo.presidencia) { titulo = "Personas"; vista = <Personas deps={deps} run={run} setErr={setErr} />; }
+  else if (v === "destinos" && yo.presidencia) { titulo = "Nómina de destino"; vista = <DestinosPagina setErr={setErr} />; }
   else if (v === "cierre" && yo.presidencia) { titulo = "Cierre"; vista = <Cierre run={run} setErr={setErr} />; }
   else vista = <MiTablero {...ctx} />;
 
@@ -145,6 +146,7 @@ export default function App() {
             <button aria-current={activo("revision")} onClick={() => ir("revision")}><Ico n="check" />Revisión{pendientes > 0 && <span className="n">{pendientes}</span>}</button>
             <button aria-current={activo("tipos")} onClick={() => ir("tipos")}><Ico n="tag" />Tipos de tarea</button>
             <button aria-current={activo("personas")} onClick={() => ir("personas")}><Ico n="users" />Personas</button>
+            <button aria-current={activo("destinos")} onClick={() => ir("destinos")}><Ico n="coin" />Nómina de destino</button>
             <button aria-current={activo("cierre")} onClick={() => ir("cierre")}><Ico n="calendar" />Cierre de mes</button></>}
         </nav>
         <div className="yo"><span className="av">{ini(yo.nombre)}</span><span><b>{yo.nombre}</b>{yo.presidencia ? "Presidencia" : "Colaborador/a"}</span><button className="ibtn salir" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={() => setPw(true)}><Ico n="key" /></button><button className="ibtn salir" style={{ marginLeft: 0 }} title="Cerrar sesión" aria-label="Cerrar sesión" onClick={async () => { await auth().signOut(); setYo(null); setTareas([]); setSols([]); setLogin(true); }}><Ico n="out" /></button></div>
@@ -576,27 +578,43 @@ function Personas({ deps, run, setErr }: any) {
 }
 
 function Destinos({ setErr }: any) {
-  const [d, setD] = useState<any>(null);
-  const cargar = () => api("/api/nominas/destinos").then(setD).catch((e) => setErr(e.message));
+  const [d, setD] = useState<any>(null); const [fallo, setFallo] = useState("");
+  const [man, setMan] = useState<Record<string, string>>({});
+  const cargar = () => api("/api/nominas/destinos").then((j) => { setD(j); setFallo(""); }).catch((e) => setFallo(e.message));
   useEffect(() => { cargar(); }, []);
-  if (!d) return null;
-  const elegir = async (p: any, v: string) => { try { const n = p.nominas.find((x: any) => x.retribucion === v); await api("/api/nominas/destinos", "PUT", { dip: p.dip, retribucion: v || null, etiqueta: n ? `${n.concepto} · ${n.importe}` : "" }); cargar(); } catch (e: any) { setErr(e.message); } };
+  const fijar = async (p: any, v: string, et = "") => { try { await api("/api/nominas/destinos", "PUT", { dip: p.dip, retribucion: v || null, etiqueta: et }); cargar(); } catch (e: any) { setErr(e.message); } };
+  if (fallo) return <div className="aviso">No se pudieron cargar las nóminas: {fallo}</div>;
+  if (!d) return <p className="muted">Cargando nóminas de Placeta One…</p>;
   const faltan = d.personas.filter((p: any) => !p.destino).length;
-  return <div className="card" style={{ maxWidth: 720, marginBottom: 18 }}>
+  return <div className="card" style={{ maxWidth: 760, marginBottom: 18 }}>
     <h3>Nómina de destino de los complementos</h3>
-    <p className="muted" style={{ margin: 0 }}>Presidencia fija, persona a persona, a qué nómina de Placeta One ({d.periodo}) se suman sus complementos de SILP. Hasta que no se fije, sus complementos no se envían.</p>
+    <p className="muted" style={{ margin: 0 }}>Fija, persona a persona, a qué nómina de Placeta One ({d.periodo}) se suman sus complementos de SILP. Hasta que no se fije, sus complementos no se envían.</p>
     {d.aviso && <div className="aviso">{d.aviso}</div>}
-    {d.sin_id && <div className="aviso">Placeta One aún no devuelve el identificador de la nómina: aplica la migración 0123 de Placeta One.</div>}
+    {d.sin_id && <div className="aviso">Placeta One aún no devuelve el identificador de cada nómina (falta aplicar la migración 0123 allí). Mientras tanto puedes pegar el identificador del contrato a mano.</div>}
     {faltan > 0 && <div className="aviso"><b>{faltan}</b> {faltan === 1 ? "persona sin nómina fijada" : "personas sin nómina fijada"}.</div>}
-    {d.personas.map((p: any) => <label key={p.dip} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <span style={{ width: 180 }}>{p.nombre}</span>
-      <select value={p.destino ?? ""} disabled={d.sin_id || !p.nominas.length} onChange={(e) => elegir(p, e.target.value)}>
-        <option value="">{p.nominas.length ? "Elige una nómina…" : "Sin nómina en Placeta One"}</option>
-        {p.nominas.map((n: any, i: number) => <option key={n.retribucion ?? i} value={n.retribucion ?? ""}>{n.concepto} · {n.importe} Pz</option>)}
-      </select>
-      {p.destino ? <span className="chip ok">Fijada</span> : <span className="chip warn">Falta fijar</span>}
-    </label>)}
+    {d.personas.map((p: any) => {
+      const conId = p.nominas.filter((n: any) => n.retribucion);
+      return <div key={p.dip} className="row" style={{ alignItems: "center", gap: 10, flexWrap: "wrap", padding: "6px 0", borderTop: "1px solid var(--line)" }}>
+        <span style={{ width: 180 }}><b>{p.nombre}</b>{p.nominas.length > 0 && <><br /><span className="muted">{p.nominas.map((n: any) => `${n.concepto} ${n.importe} Pz`).join(" · ")}</span></>}</span>
+        {conId.length > 0
+          ? <select aria-label={`Nómina de ${p.nombre}`} value={p.destino ?? ""} onChange={(e) => { const n = conId.find((x: any) => x.retribucion === e.target.value); fijar(p, e.target.value, n ? `${n.concepto} · ${n.importe}` : ""); }}>
+              <option value="">Elige una nómina…</option>
+              {conId.map((n: any) => <option key={n.retribucion} value={n.retribucion}>{n.concepto} · {n.importe} Pz</option>)}
+            </select>
+          : <span className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+              <input aria-label={`Identificador de la nómina de ${p.nombre}`} placeholder={p.destino ?? "Identificador del contrato"} value={man[p.dip] ?? ""} onChange={(e) => setMan({ ...man, [p.dip]: e.target.value.trim() })} style={{ width: 260 }} />
+              <button className="btn sm" disabled={!man[p.dip]} onClick={() => fijar(p, man[p.dip]).then(() => setMan({ ...man, [p.dip]: "" }))}>Fijar</button>
+            </span>}
+        {p.destino ? <><span className="chip ok">Fijada</span><button className="btn sm ghost" onClick={() => fijar(p, "")}>Quitar</button></> : <span className="chip warn">Falta fijar</span>}
+      </div>; })}
   </div>;
+}
+
+function DestinosPagina({ setErr }: any) {
+  return (<>
+    <div className="hero"><h1>Nómina de destino</h1><p>Elige, para cada persona, el contrato de nómina de Placeta One al que se suman sus complementos de actividad.</p></div>
+    <Destinos setErr={setErr} />
+  </>);
 }
 
 function LimiteMensual({ setErr }: any) {
@@ -623,7 +641,7 @@ function Cierre({ run, setErr }: any) {
   const remitir = async () => { try { setRes(await api("/api/cierre", "POST", { periodo: mes })); setSim(null); await run(async () => {}); } catch (e: any) { setErr(e.message); } };
   return (<>
     <div className="hero"><h1>Cierre de mes</h1><p>Al emitir la nómina del mes, todo lo aprobado hasta entonces entra en Placeta One como complemento de actividad, respetando el límite mensual por persona. Lo que se apruebe después irá a la nómina siguiente. Es idempotente: reenviar no duplica.</p></div>
-    <Destinos setErr={setErr} />
+    <p className="muted"><a href="#destinos">Nómina de destino de cada persona</a> · se fija en su propia pantalla.</p>
     <LimiteMensual setErr={setErr} />
     <div className="card" style={{ maxWidth: 520 }}>
       <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>
