@@ -6,6 +6,17 @@ type Dep = { id: string; slug: string; nombre: string };
 type Yo = { dip: string; nombre: string; presidencia: boolean; membresias: { departamento_id: string; slug: string; rol: string }[] };
 type Sol = any; type Tarea = any; type Persona = { dip: string; nombre: string };
 
+/** Tarea pequeña enviada y validada por presidencia: se cierra y sale del tablero. Si se deniega, reaparece. */
+function cerrada(t: any): boolean {
+  if (t.tipo !== "pequena") return false;
+  const req: string[] = (t.sil_participantes ?? []).length ? t.sil_participantes.map((p: any) => p.dip) : t.asignado_dip ? [t.asignado_dip] : [];
+  if (!req.length) return false;
+  return req.every((dip) => {
+    const u = (t.sil_solicitudes ?? []).filter((s: any) => s.dip === dip && !s.fase_id).sort((a: any, b: any) => String(b.creada_en).localeCompare(String(a.creada_en)))[0];
+    return !!u && ["aprobada", "remitida", "sin_retribuir"].includes(u.estado);
+  });
+}
+
 const COLS = [["por_hacer", "Por hacer"], ["en_curso", "En curso"], ["hecha", "Hecha"]] as const;
 const ESTADO: Record<string, [string, string]> = {
   pendiente: ["En revisión", ""], en_plazo: ["Plazo de disputa", "warn"], en_disputa: ["En disputa", "warn"],
@@ -80,15 +91,18 @@ export default function App() {
   const visibles = deps.filter((d) => yo.presidencia || yo.membresias.some((m) => m.departamento_id === d.id));
   const [v, a, b] = (hash || "tablero").split("/");
 
-  const ctx = { yo, deps, tareas, sols, gente, nombre, run, setErr };
+  const abiertas = tareas.filter((t) => !cerrada(t));
+  const cerradas = tareas.filter(cerrada);
+  const ctx = { yo, deps, tareas: abiertas, sols, gente, nombre, run, setErr };
 
   let titulo = "Mi tablero", vista: React.ReactNode;
-  if (v === "t") { const t = tareas.find((x) => x.id === a); titulo = t?.titulo ?? "Tarea"; vista = t ? <Detalle key={t.id} t={t} {...ctx} /> : <div className="vacio">Esta tarea no existe o no tienes acceso.</div>; }
+  if (v === "t") { const t = tareas.find((x) => x.id === a); titulo = t?.titulo ?? "Tarea"; vista = t ? <Detalle key={t.id} t={t} {...ctx} tareas={tareas} /> : <div className="vacio">Esta tarea no existe o no tienes acceso.</div>; }
   else if (v === "d") {
     const d = deps.find((x) => x.slug === a);
     titulo = d?.nombre ?? "";
     vista = d ? <DepVista d={d} area={b || "tablero"} {...ctx} /> : null;
   }
+  else if (v === "cerradas") { titulo = "Cerradas"; vista = <Cerradas ts={cerradas} yo={yo} nombre={nombre} sols={sols} />; }
   else if (v === "pz") { titulo = "Mis Pz"; vista = <><Cab t="Mis Pz" p="Lo que has enviado y en qué estado está." /><MisPz sols={sols.filter((s) => s.dip === yo.dip)} run={run} /></>; }
   else if (v === "nomina") { titulo = "Nómina"; vista = <Nomina yo={yo} setErr={setErr} />; }
   else if (v === "agentes") { titulo = "Agentes de IA"; vista = <Agentes setErr={setErr} />; }
@@ -112,6 +126,7 @@ export default function App() {
         <nav className="nav" aria-label="Secciones">
           <p className="grp">Mi espacio</p>
           <button aria-current={activo("tablero")} onClick={() => ir("tablero")}><Ico n="board" />Mi tablero</button>
+          <button aria-current={activo("cerradas")} onClick={() => ir("cerradas")}><Ico n="doc" />Cerradas{cerradas.length > 0 && <span className="chip" style={{ marginLeft: "auto" }}>{cerradas.length}</span>}</button>
           <button aria-current={activo("pz")} onClick={() => ir("pz")}><Ico n="coin" />Mis Pz</button>
           <button aria-current={activo("nomina")} onClick={() => ir("nomina")}><Ico n="doc" />Nómina</button>
           <button aria-current={activo("agentes")} onClick={() => ir("agentes")}><Ico n="bot" />Agentes de IA</button>
@@ -202,6 +217,20 @@ function progreso(t: Tarea) {
   const h = f.filter((x: any) => t.sil_solicitudes.some((s: Sol) => s.fase_id === x.id && ["aprobada", "remitida"].includes(s.estado))).length;
   return { h, n: f.length };
 }
+function Cerradas({ ts, yo, nombre, sols }: any) {
+  const lista = ts.filter((t: any) => yo.presidencia || t.asignado_dip === yo.dip || (t.sil_participantes ?? []).some((p: any) => p.dip === yo.dip));
+  return (<>
+    <Cab t="Cerradas" p="Tareas enviadas y validadas por presidencia. Si una se deniega, vuelve al tablero." />
+    {lista.length === 0 && <div className="vacio">Todavía no hay tareas cerradas.</div>}
+    <div className="listado">{lista.map((t: any) => {
+      const ss = (t.sil_solicitudes ?? []).filter((s: any) => !s.fase_id && ["aprobada", "remitida", "sin_retribuir"].includes(s.estado));
+      return <a className="fila" key={t.id} href={`#t/${t.id}`}>
+        <span><b>{t.titulo}</b><br /><span className="muted">{t.sil_departamentos.nombre} · {nombre(t.asignado_dip)}{(t.sil_participantes ?? []).length > 1 ? ` y ${(t.sil_participantes.length - 1)} más` : ""}</span></span>
+        <span style={{ textAlign: "right" }}>{pz(ss.reduce((a: number, s: any) => a + (s.pz_decidido ?? 0), 0))}<br /><span className="muted">{ss[0]?.decidida_en ? fecha(ss[0].decidida_en) : ""}</span></span>
+      </a>; })}</div>
+  </>);
+}
+
 function Mini({ t, nombre, mostrarDep }: { t: Tarea; nombre: (d?: string | null) => string; mostrarDep?: boolean }) {
   const p = progreso(t);
   const st = t.sil_solicitudes.find((s: Sol) => ["pendiente", "en_plazo", "en_disputa"].includes(s.estado));

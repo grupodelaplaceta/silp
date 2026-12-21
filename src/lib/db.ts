@@ -16,3 +16,10 @@ export async function hist(tareaId: string, actor: string | { dip: string; agent
   const dip = typeof actor === "string" ? actor : actor.dip;
   await db().from("sil_historial").insert({ tarea_id: tareaId, actor_dip: dip, accion, detalle: detalle.slice(0, 300), via_agente: typeof actor !== "string" && !!actor.agente });
 }
+
+/** Una solicitud denegada de forma firme devuelve su tarea (o fase) al tablero, en curso. */
+export async function reabrir(s: { tarea_id: string; fase_id: string | null }, actor: string | { dip: string; agente?: unknown }) {
+  if (s.fase_id) await db().from("sil_fases").update({ columna: "en_curso" }).eq("id", s.fase_id);
+  else await db().from("sil_tareas").update({ columna: "en_curso" }).eq("id", s.tarea_id);
+  await hist(s.tarea_id, actor, "Reabrió la tarea", "La solicitud fue denegada");
+}

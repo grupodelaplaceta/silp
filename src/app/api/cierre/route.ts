@@ -1,5 +1,5 @@
 import { sesion, responder, Prohibido, soloHumano } from "@/lib/sesion";
-import { db, auditar } from "@/lib/db";
+import { db, auditar, reabrir } from "@/lib/db";
 import { transicion, periodo } from "@/lib/dominio";
 import { remisionLista } from "@/lib/placetaone";
 import { planificar, remitirPendientes } from "@/lib/limite";
@@ -28,6 +28,7 @@ export const POST = responder(async (req) => {
     const n = transicion(s, { t: "vencer" }, ahora);
     await db().from("sil_solicitudes").update({ estado: n.estado, disputa_hasta: null, periodo: n.estado === "aprobada" ? mes : null }).eq("id", s.id).eq("estado", "en_plazo");
     await auditar(y.dip, "vencer", "solicitud", s.id, { a: n.estado });
+    if (n.estado === "rechazada") await reabrir(s, y);
   }
 
   if (b.simular) {

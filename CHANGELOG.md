@@ -1,5 +1,8 @@
 # Cambios
 
+## 0.3.1
+- Las tareas pequeñas enviadas y validadas se cierran y pasan a «Cerradas»; si se deniegan, reaparecen en el tablero.
+
 ## 0.3.0
 - Integración correcta con nóminas: complemento asignado al contrato elegido por presidencia (antes registraba gastos). Migración `0009`.
 - Tareas conjuntas con porcentaje por participante. Historial «vía SILP AI MCP».

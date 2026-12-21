@@ -8,7 +8,7 @@ export const GET = responder(async (req) => {
   const y = await sesion(req);
   const dep = new URL(req.url).searchParams.get("dep");
   let q = db().from("sil_tareas")
-    .select("*, sil_departamentos(slug,nombre), sil_fases(*), sil_subtareas(*), sil_adjuntos(*), sil_historial(*), sil_participantes(dip,porcentaje), sil_solicitudes(id,dip,fase_id,estado,pz_propuesto,pz_decidido,disputa_hasta,motivo_decision)")
+    .select("*, sil_departamentos(slug,nombre), sil_fases(*), sil_subtareas(*), sil_adjuntos(*), sil_historial(*), sil_participantes(dip,porcentaje), sil_solicitudes(id,dip,fase_id,estado,creada_en,decidida_en,pz_propuesto,pz_decidido,disputa_hasta,motivo_decision)")
     .eq("archivada", false).order("creada_en", { ascending: false });
   if (!y.presidencia) {
     const ids = y.membresias.map((m) => m.departamento_id);
