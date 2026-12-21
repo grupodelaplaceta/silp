@@ -20,6 +20,13 @@ async function api(url: string, method = "GET", body?: unknown) {
   if (!r.ok) throw new Error(j.error || "Error");
   return j;
 }
+let cfgCache: { descuento_agente_pct: number } | null = null;
+function useDescuento(): number {
+  const [d, setD] = useState<number>(cfgCache?.descuento_agente_pct ?? 75);
+  useEffect(() => { if (!cfgCache) api("/api/config").then((c) => { cfgCache = c; setD(c.descuento_agente_pct); }).catch(() => {}); }, []);
+  return d;
+}
+const neto = (n: number | null | undefined, d: number) => (n == null ? null : Math.round((n * (100 - d)) / 100));
 const pz = (n: number | null | undefined) => <span className="pz">{n ?? "—"} Pz</span>;
 const fecha = (s: string) => new Date(s).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 const ini = (n: string) => n.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
@@ -198,6 +205,7 @@ function progreso(t: Tarea) {
 function Mini({ t, nombre, mostrarDep }: { t: Tarea; nombre: (d?: string | null) => string; mostrarDep?: boolean }) {
   const p = progreso(t);
   const st = t.sil_solicitudes.find((s: Sol) => ["pendiente", "en_plazo", "en_disputa"].includes(s.estado));
+  const desc = useDescuento();
   return (
     <a className="mini" href={`#t/${t.id}`}>
       <span className="mt">{t.titulo}</span>
@@ -205,6 +213,7 @@ function Mini({ t, nombre, mostrarDep }: { t: Tarea; nombre: (d?: string | null)
         {t.tipo === "pequena" ? pz(t.pz_fijo ?? t.pz_propuesto) : p ? <span className="prog" title={`${p.h} de ${p.n} fases`}><i style={{ width: `${(p.h / p.n) * 100}%` }} /></span> : <span className="chip">Sin fases</span>}
         {st && <span className={"chip " + ESTADO[st.estado][1]}>{ESTADO[st.estado][0]}</span>}
         <Limite t={t} />
+        {(t as any).via_agente && <span className="chip warn" title={`Abierta o trabajada mediante un agente de IA: se retribuye con −${desc} %`}>Agente −{desc} %</span>}
         {mostrarDep && <span className="chip">{t.sil_departamentos.nombre}</span>}
         <span className="av" title={nombre(t.asignado_dip)}>{t.asignado_dip ? ini(nombre(t.asignado_dip)) : "·"}</span>
       </span>
@@ -261,6 +270,7 @@ function DepVista({ d, area, yo, deps, tareas, gente, nombre, run }: any) {
 /* ---------- Detalle de tarea ---------- */
 type Pestana = "resumen" | "fases" | "subtareas" | "docs" | "historial";
 function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
+  const dto = useDescuento();
   const parts = (t.sil_participantes ?? []) as { dip: string; porcentaje: number }[];
   const lider = t.asignado_dip === yo.dip;
   const soy = lider || parts.some((p) => p.dip === yo.dip);
@@ -299,7 +309,8 @@ function Detalle({ t, yo, tareas, gente, nombre, run, sols }: any) {
         <div><dt>{parts.length ? "Lleva la tarea" : "Asignada a"}</dt><dd><span className="av">{t.asignado_dip ? ini(nombre(t.asignado_dip)) : "·"}</span> {nombre(t.asignado_dip)}{parts.length > 0 && <span className="chip" style={{ marginLeft: 6 }}>Conjunta · {parts.length}</span>}</dd></div>
         <div><dt>Asignación</dt><dd>{t.asignada_en ? fecha(t.asignada_en) : "—"}</dd></div>
         <div><dt>Fecha límite</dt><dd>{soy ? <input type="date" aria-label="Fecha límite" value={t.fecha_limite ?? ""} onChange={(e) => run(() => api(`/api/tareas/${t.id}`, "PATCH", { fecha_limite: e.target.value || null }))} /> : (t.fecha_limite ? fecha(t.fecha_limite + "T12:00:00") : "Sin fecha")} <Limite t={t} /></dd></div>
-        <div><dt>{t.tipo === "grande" ? "Tipo" : "Importe"}</dt><dd>{t.tipo === "grande" ? "Proyecto largo" : <>{pz(t.pz_fijo ?? t.pz_propuesto)} {t.origen === "fija" && <span className="chip ok">Fijado</span>}</>}</dd></div>
+        <div><dt>{t.tipo === "grande" ? "Tipo" : "Importe"}</dt><dd>{t.tipo === "grande" ? "Proyecto largo" : <>{pz(t.pz_fijo ?? t.pz_propuesto)} {t.origen === "fija" && <span className="chip ok">Fijado</span>}{t.via_agente && <> <span className="chip warn">Vía agente −{dto} %</span> <span className="muted">→ se retribuirá {neto(t.pz_fijo ?? t.pz_propuesto, dto)} Pz</span></>}</>}</dd></div>
+        {t.via_agente && <div><dt>Origen</dt><dd><span className="chip warn">Agente de IA</span> <span className="muted">abierta o trabajada vía SILP AI MCP; el descuento se aplica al enviarla</span></dd></div>}
       </dl>
       <nav className="ptabs" aria-label="Secciones de la tarea">{tabs.map(([k, n]) => <button key={k} aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{n}</button>)}</nav>
     </div>
