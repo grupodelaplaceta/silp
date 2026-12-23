@@ -69,7 +69,7 @@ export function Correo({ api, gente, setErr }: { api: Api; gente: { dip: string;
   return (<>
     <div className="hero"><h1>Correo electrónico</h1><p>Cifras diarias de envío de cada plataforma. Aquí no llegan direcciones, asuntos ni contenido.</p></div>
 
-    <div className="tabs">
+    <div className="tabs cuatro-vistas">
       {([["resumen", "Resumen"], ["revisar", `Por revisar (${pendientes.length})`], ["registro", "Registro"], ["plataformas", "Plataformas"]] as const).map(([k, t]) =>
         <button key={k} className="tab" aria-pressed={vista === k} onClick={() => setVista(k)}>{t}</button>)}
     </div>

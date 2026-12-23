@@ -339,3 +339,26 @@ dialog[open]::backdrop{animation:fundido .2s ease}
  .fichas td:nth-last-child(2),.fichas td:last-child{grid-column:span 2}
 }
 @media(max-width:860px){.migas>span:not(:last-child){display:none}}
+
+@media(max-width:860px){
+ /* Selectores que se ven enteros, sin deslizar */
+ .tabs.colsel{display:grid;grid-template-columns:repeat(3,1fr);margin-inline:0;padding-inline:0}
+ .tabs.cuatro-vistas{display:grid;grid-template-columns:1fr 1fr;margin-inline:0;padding-inline:0}
+ .tabs.colsel .tab,.tabs.cuatro-vistas .tab{padding-inline:6px}
+ .cab .tabs{margin-inline:0;padding-inline:0}
+ /* Ficha de tarea: título, botones a lo ancho y datos en dos columnas */
+ .crumb .cambia{margin-left:0;max-width:100%;width:100%}
+ .dtop{gap:10px}.dtop .dt{flex-basis:100%}
+ .dtop>.row{width:100%}.dtop>.row .btn{flex:1}
+ .dtop>.row:empty{display:none}
+ .props{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .props>div:has(input){grid-column:1/-1}
+ .props dd{flex-wrap:wrap}
+ .ptabs{margin-inline:-14px;padding-inline:14px;scrollbar-width:none}.ptabs button{padding:12px}
+ .kpis:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hero p{font-size:13px;line-height:1.55}
+ .tabla{font-size:13px}.card .tabla .chip{font-size:11px;padding:1px 7px}
+ .card .row>input,.card .row>select,.card .row>.row{max-width:100%}
+ .card .row>.row{width:100%}.card .row>.row input{flex:1;width:auto!important;min-width:0}
+ .card{min-width:0}
+}
