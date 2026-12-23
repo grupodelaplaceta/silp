@@ -54,6 +54,10 @@ Solo se remite si `SIL_VISTO_JURIDICO=si` (art. 29 del convenio) y están config
 - **Comunicado de presidencia** con la plantilla oficial para cada decisión (`/api/documentos/resolucion/<id>`, se guarda como PDF desde el navegador).
 - **Agentes de IA por MCP** (`/api/mcp`, HTTP sin estado). En «Agentes de IA» creas un token (solo lectura o lectura y escritura, caduca a los 90 días, revocable; en base de datos solo se guarda su hash). El agente actúa con tu identidad y tus permisos: listar/ver tareas, crear, mover, editar, añadir fases, subtareas y documentos, enviar a revisión. **Nunca** puede aprobar o denegar, hacer el cierre ni gestionar personas.
 
+## Auditoría de correo
+
+Control diario de los envíos de cada plataforma: ver [docs/AUDITORIA-CORREO.md](docs/AUDITORIA-CORREO.md).
+
 ## Puesta en marcha
 
 1. `npm install`

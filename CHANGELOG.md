@@ -1,5 +1,8 @@
 # Cambios
 
+## Sin publicar
+- Auditoría > Correo electrónico: resumen diario de envíos por plataforma, avisos e incidencias y firma de auditoría. Migración `0010`. Ver `docs/AUDITORIA-CORREO.md`.
+
 ## 0.4.0
 - Los complementos se asignan a los contratos de nómina de empresa de Placeta One (migración 0124 allí), no a retribuciones de entidad. La pantalla Nómina lee esos contratos.
 

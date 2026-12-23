@@ -1,9 +1,10 @@
 "use client";
+import { Correo } from "./correo";
 import { auth } from "@/lib/cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Dep = { id: string; slug: string; nombre: string };
-type Yo = { dip: string; nombre: string; presidencia: boolean; membresias: { departamento_id: string; slug: string; rol: string }[] };
+type Yo = { dip: string; nombre: string; presidencia: boolean; membresias: { departamento_id: string; slug: string; rol: string }[]; auditor?: boolean };
 type Sol = any; type Tarea = any; type Persona = { dip: string; nombre: string };
 
 /** Tarea pequeña enviada y validada por presidencia: se cierra y sale del tablero. Si se deniega, reaparece. */
@@ -113,6 +114,7 @@ export default function App() {
   else if (v === "personas" && yo.presidencia) { titulo = "Personas"; vista = <Personas deps={deps} run={run} setErr={setErr} />; }
   else if (v === "destinos" && yo.presidencia) { titulo = "Nómina de destino"; vista = <DestinosPagina setErr={setErr} />; }
   else if (v === "cierre" && yo.presidencia) { titulo = "Cierre"; vista = <Cierre run={run} setErr={setErr} />; }
+  else if (v === "auditoria" && a === "correo" && (yo.presidencia || yo.auditor)) { titulo = "Correo electrónico"; vista = <Correo api={api} gente={gente} setErr={setErr} />; }
   else vista = <MiTablero {...ctx} />;
 
   const activo = (h: string) => (hash || "tablero") === h ? "page" : undefined;
@@ -120,6 +122,7 @@ export default function App() {
   const migas: { t: string; h?: string }[] = [{ t: "SILP", h: "tablero" }];
   if (v === "d" && depDe) migas.push({ t: depDe.nombre, h: `d/${depDe.slug}/tablero` }, { t: AREAS.find((x) => x[0] === (b || "tablero"))?.[1] ?? "Tablero" });
   else if (v === "t") { if (depDe) migas.push({ t: depDe.nombre, h: `d/${depDe.slug}/tablero` }); migas.push({ t: titulo }); }
+  else if (v === "auditoria") migas.push({ t: "Auditoría" }, { t: titulo });
   else migas.push({ t: titulo });
   return (
     <div className="shell">
@@ -142,6 +145,8 @@ export default function App() {
                 <div className="sub2w" data-open={dentro}><div className="sub2">{AREAS.map(([k, n, ic]) => <button key={k} aria-current={hash === `d/${d.slug}/${k}` || (hash === `d/${d.slug}` && k === "tablero") ? "page" : undefined} onClick={() => ir(`d/${d.slug}/${k}`)} tabIndex={dentro ? 0 : -1}><Ico n={ic} />{n}</button>)}</div></div>
               </div>);
           })}
+          {(yo.presidencia || yo.auditor) && <><p className="grp">Auditoría</p>
+            <button aria-current={activo("auditoria/correo")} onClick={() => ir("auditoria/correo")}><Ico n="mail" />Correo electrónico</button></>}
           {yo.presidencia && <><p className="grp">Gestión de presidencia</p>
             <button aria-current={activo("revision")} onClick={() => ir("revision")}><Ico n="check" />Revisión{pendientes > 0 && <span className="n">{pendientes}</span>}</button>
             <button aria-current={activo("tipos")} onClick={() => ir("tipos")}><Ico n="tag" />Tipos de tarea</button>
@@ -173,6 +178,7 @@ export default function App() {
 
 const COLOR_DEP: Record<string, string> = { presidencia: "#c4b5fd", junta: "#7dd3fc", juventud: "#ff8a57", infancia: "#fcd34d", educacion: "#5eead4" };
 const ICONOS: Record<string, string> = {
+  mail: "M3 6h18v12H3zM3 7l9 7 9-7",
   board: "M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z", coin: "M12 3a9 9 0 100 18 9 9 0 000-18zm0 4v10m-2.5-7.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.6S13 11 12 11.2s-2.5.7-2.5 1.7S10.5 14.5 12 14.5s2.5-.5 2.5-1.5",
   bot: "M12 3v3m-6 4h12a2 2 0 012 2v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6a2 2 0 012-2zm3 4v1m6-1v1", chev: "M9 6l6 6-6 6",
   check: "M5 12l5 5L20 7", tag: "M3 12V4h8l10 10-8 8zM7.5 8.5h.01", users: "M8 11a3 3 0 100-6 3 3 0 000 6zm8 0a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5m2-5c3 0 6 2 6 5",
