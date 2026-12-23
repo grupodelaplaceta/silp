@@ -52,3 +52,27 @@ export function diasSinRegistro(desde: string | null, recibidos: Iterable<string
   for (let d = desde > min ? desde : min; d < hoy; d = sumarDias(d, 1)) if (!hay.has(d)) out.push(d);
   return out;
 }
+
+export type Fila = Cifras & { plataforma: string; dia: string; estado: Estado; firmado_en: string | null };
+
+/** Estadísticas de los últimos `n` días terminados. `faltan`: días sin registro (plataforma y día). */
+export function resumen(filas: Fila[], faltan: { plataforma: string; dia: string }[], n: number, hoy = diaMadrid()) {
+  const desde = sumarDias(hoy, -n);
+  const f = filas.filter((r) => r.dia >= desde && r.dia < hoy);
+  const sin = faltan.filter((r) => r.dia >= desde && r.dia < hoy).length;
+  const dias = Array.from({ length: n }, (_, i) => {
+    const dia = sumarDias(desde, i), del = f.filter((r) => r.dia === dia);
+    const s = (k: "p0" | "p1" | "p2" | "p3") => del.reduce((t, r) => t + r[k], 0);
+    return { dia, p0: s("p0"), p1: s("p1"), p2: s("p2"), p3: s("p3"), registros: del.length };
+  });
+  const esperados = f.length + sin;
+  const bien = f.filter((r) => r.estado !== "incidencia").length;
+  return {
+    dias, sinRegistro: sin,
+    total: f.reduce((t, r) => t + enviados(r), 0),
+    fallidos: f.reduce((t, r) => t + r.fallidos, 0),
+    codigos: f.reduce((t, r) => t + r.codigos_alta, 0),
+    pico: f.reduce((t, r) => Math.max(t, r.pico_24h, enviados(r)), 0),
+    sinIncidencia: esperados ? Math.floor((bien / esperados) * 100) : null,
+  };
+}

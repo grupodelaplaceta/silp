@@ -236,3 +236,35 @@ dialog[open]::backdrop{animation:fundido .2s ease}
 .tabla tfoot tr:last-child td { border-top: 2px solid var(--line); padding-top: 8px; }
 
 .side .logo{background:#fff;border-radius:14px;padding:8px 10px;filter:none;box-shadow:0 4px 14px -6px rgba(0,0,0,.4)}
+
+/* Auditoría > Correo. Colores de serie fijos por prioridad. */
+.graf{margin:10px 0 0;--p0:#257de0;--p1:#f47230;--p2:#00b894;--p3:#f2a600}
+.graf .p0{background:var(--p0)}.graf .p1{background:var(--p1)}.graf .p2{background:var(--p2)}.graf .p3{background:var(--p3)}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.lectura{margin:8px 0 14px;font-size:13px;min-height:2.6em;font-variant-numeric:tabular-nums}
+.plot{position:relative;height:200px;display:flex;align-items:flex-end;gap:2px;margin-left:44px;border-bottom:2px solid var(--line)}
+.guia{position:absolute;left:0;right:0;border-top:1px solid var(--pale)}
+.guia em{position:absolute;right:100%;margin-right:8px;top:-9px;font-style:normal;font-size:11px;color:#6b5d99}
+.plot .dia{all:unset;cursor:pointer;position:relative;flex:1;height:100%;display:flex;flex-direction:column-reverse;align-items:center;gap:2px;border-radius:6px 6px 0 0}
+.plot .dia[aria-pressed=true]{background:var(--pale)}
+.plot .dia:focus-visible{outline:3px solid var(--mid)}
+.plot .dia i{width:100%;max-width:24px;flex:none;min-height:2px}
+.plot .dia i:last-child{border-radius:4px 4px 0 0}
+.ejex{display:flex;justify-content:space-between;margin:6px 0 0 44px;font-size:11px;color:#6b5d99}
+.uso{display:grid;grid-template-columns:150px minmax(0,1fr) 210px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--pale)}
+.uso:last-child{border-bottom:0}
+.medidor{height:10px;border-radius:99px;background:var(--pale);overflow:hidden}
+.medidor i{display:block;height:100%;border-radius:99px;background:var(--ac)}
+.medidor i.warn{background:#fbb315}.medidor i.bad{background:var(--bad)}
+.desliza{display:block;overflow-x:auto}
+.tabla.registro th,.tabla.registro td{padding:9px 10px;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tabla.registro th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6b5d99}
+.tabla.registro td:first-child,.tabla.registro th:first-child{position:sticky;left:0;background:#fff;font-weight:700}
+.kpis.cuatro{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:860px){
+ .kpis.cuatro{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .uso{grid-template-columns:1fr auto;gap:4px 12px}
+ .uso .medidor{grid-column:1/-1;grid-row:2}
+ .plot{margin-left:36px}.ejex{margin-left:36px}
+}

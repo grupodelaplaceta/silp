@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validar, evaluar, diasSinRegistro, type Cifras } from "./correo.ts";
+import { validar, evaluar, diasSinRegistro, resumen, type Cifras } from "./correo.ts";
 
 const c: Cifras = { p0: 10, p1: 20, p2: 30, p3: 40, codigos_alta: 5, pico_24h: 100, tope_aplicado: 1000, en_cola: 0, fallidos: 0, bloqueos: 0, fuera_de_tramo: 0 };
 const hoy = "2026-12-23";
@@ -24,4 +24,14 @@ test("detecta los días sin registro", () => {
   assert.deepEqual(diasSinRegistro("2026-12-20", ["2026-12-21"], hoy), ["2026-12-20", "2026-12-22"]);
   assert.deepEqual(diasSinRegistro(null, [], hoy), []);
   assert.equal(diasSinRegistro("2020-01-01", [], hoy).length, 35);
+});
+
+test("resume el periodo y cuenta los días que faltan", () => {
+  const f = (dia: string, estado: "correcto" | "incidencia") => ({ ...c, plataforma: "edu", dia, estado, firmado_en: null });
+  const r = resumen([f("2026-12-22", "correcto"), f("2026-12-21", "incidencia"), f("2026-12-01", "correcto")], [{ plataforma: "edu", dia: "2026-12-20" }], 7, hoy);
+  assert.equal(r.dias.length, 7);
+  assert.equal(r.total, 200);
+  assert.equal(r.sinIncidencia, 33);
+  assert.equal(r.sinRegistro, 1);
+  assert.equal(resumen([], [], 7, hoy).sinIncidencia, null);
 });
