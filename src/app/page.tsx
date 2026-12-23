@@ -124,7 +124,7 @@ export default function App() {
   return (
     <div className="shell">
       <aside className={"side" + (menu ? " abierto" : "")}>
-        <img className="logo" src="/img/silp.svg" alt="SILP · Sistema de Infraestructura de La Placeta" />
+        <img className="logo" src="/img/silp.png" alt="SILP · Sistema de Infraestructura de La Placeta" />
         <p className="sub">Grupo de La Placeta · Plan 2027</p>
         <nav className="nav" aria-label="Secciones">
           <p className="grp">Mi espacio</p>
@@ -726,7 +726,7 @@ function Login({ onOk }: { onOk: () => void }) {
   return (
     <main className="login">
       <form className="logincard" onSubmit={(e) => { e.preventDefault(); entrar(); }}>
-        <img src="/logo/silp-horizontal-claro.svg" alt="SILP · Sistema de Infraestructura de La Placeta" />
+        <img src="/logo/silp-horizontal-claro.png" alt="SILP · Sistema de Infraestructura de La Placeta" />
         <h1>Entrar</h1>
         <p className="muted" style={{ margin: 0 }}>Acceso para la administración de Grupo de La Placeta.</p>
         <label>Correo<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
