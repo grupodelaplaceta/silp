@@ -285,6 +285,9 @@ create unique index sil_solicitud_abierta_unica on sil_solicitudes (coalesce(fas
 
 -- ===== supabase/migrations/0010_auditoria_correo.sql =====
 -- Auditoría > Correo electrónico: resumen diario de envíos por plataforma. Solo cifras: nunca direcciones ni contenido.
+-- La auditoría es competencia de Innovación: sus miembros revisan y firman.
+insert into sil_departamentos (slug, nombre, orden) values ('innovacion','Innovación',5) on conflict (slug) do nothing;
+
 create table sil_correo_plataformas (
   slug text primary key,
   nombre text not null,
@@ -325,13 +328,6 @@ create table sil_correo_registros (
   primary key (plataforma, dia)
 );
 
-create table sil_auditores (
-  dip text primary key references sil_personas(dip) on delete cascade,
-  nombrado_por text not null references sil_personas(dip),
-  nombrado_en timestamptz not null default now()
-);
-
 alter table sil_correo_plataformas enable row level security;
 alter table sil_correo_registros enable row level security;
-alter table sil_auditores enable row level security;
-grant all on sil_correo_plataformas, sil_correo_registros, sil_auditores to service_role;
+grant all on sil_correo_plataformas, sil_correo_registros to service_role;

@@ -3,11 +3,10 @@ import { sesion, responder, Prohibido, soloHumano, type Yo } from "@/lib/sesion"
 import { db, auditar } from "@/lib/db";
 import { diaMadrid, sumarDias, diasSinRegistro, DIAS_VENTANA } from "@/lib/correo";
 
+// La auditoría es competencia de Innovación. Presidencia además configura plataformas.
 async function acceso(req: Request): Promise<Yo> {
   const y = await sesion(req);
-  if (y.presidencia) return y;
-  const { data } = await db().from("sil_auditores").select("dip").eq("dip", y.dip).maybeSingle();
-  if (!data) throw new Prohibido("Solo presidencia o auditoría");
+  if (!y.presidencia && !y.membresias.some((m) => m.slug === "innovacion")) throw new Prohibido("Solo Innovación o presidencia");
   return y;
 }
 const fallo = (e: { message: string } | null) => { if (e) throw new Error("Base de datos: " + e.message + " (¿aplicaste la migración 0010?)"); };
@@ -15,18 +14,17 @@ const fallo = (e: { message: string } | null) => { if (e) throw new Error("Base 
 export const GET = responder(async (req) => {
   const y = await acceso(req);
   const hoy = diaMadrid();
-  const [p, r, a] = await Promise.all([
+  const [p, r] = await Promise.all([
     db().from("sil_correo_plataformas").select("slug,nombre,buzon,tope,revision,desde,token_hash").order("nombre"),
     db().from("sil_correo_registros").select("*").gte("dia", sumarDias(hoy, -DIAS_VENTANA)).order("dia", { ascending: false }),
-    db().from("sil_auditores").select("dip"),
   ]);
-  fallo(p.error); fallo(r.error); fallo(a.error);
+  fallo(p.error); fallo(r.error);
   const registros = (r.data ?? []) as any[];
   const plataformas = ((p.data ?? []) as any[]).map(({ token_hash, ...x }) => ({
     ...x, conectada: !!token_hash,
     sin_registro: diasSinRegistro(x.desde, registros.filter((g) => g.plataforma === x.slug).map((g) => g.dia), hoy),
   }));
-  return { plataformas, registros, auditores: ((a.data ?? []) as any[]).map((x) => x.dip), presidencia: y.presidencia };
+  return { plataformas, registros, presidencia: y.presidencia };
 });
 
 export const POST = responder(async (req) => {
@@ -75,12 +73,6 @@ export const POST = responder(async (req) => {
     if (!["pendiente", "en_revision", "adherida", "rechazada"].includes(b.revision)) throw new Error("Estado de revisión no válido");
     fallo((await db().from("sil_correo_plataformas").update({ tope, revision: b.revision }).eq("slug", String(b.plataforma))).error);
     await auditar(y.dip, "configurar", "correo", String(b.plataforma), { tope, revision: b.revision });
-    return { ok: true };
-  }
-  if (b.accion === "auditor") {
-    const dip = String(b.dip);
-    fallo((b.quitar ? await db().from("sil_auditores").delete().eq("dip", dip) : await db().from("sil_auditores").upsert({ dip, nombrado_por: y.dip })).error);
-    await auditar(y.dip, b.quitar ? "quitar" : "nombrar", "auditor", dip);
     return { ok: true };
   }
   throw new Error("Acción no válida");
