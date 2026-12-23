@@ -268,3 +268,28 @@ dialog[open]::backdrop{animation:fundido .2s ease}
  .uso .medidor{grid-column:1/-1;grid-row:2}
  .plot{margin-left:36px}.ejex{margin-left:36px}
 }
+
+/* ---- Menú lateral con la marca: blanco, azul marino y violeta, con el sello ---- */
+.side{background:#fff;color:var(--ink);border-right:2px solid var(--line);isolation:isolate}
+.side::after{content:"";position:absolute;right:-70px;bottom:40px;width:220px;height:220px;background:var(--main);opacity:.07;z-index:-1;pointer-events:none;-webkit-mask:url(/img/roseta.png) center/contain no-repeat;mask:url(/img/roseta.png) center/contain no-repeat}
+.marca{display:flex;align-items:center;gap:12px;padding:0 6px 14px;margin-bottom:2px;border-bottom:2px solid var(--line);text-decoration:none;color:var(--deep);flex:none}
+.marca img{width:52px;height:auto;flex:none}
+.marca b{display:block;font-size:26px;font-weight:800;line-height:1;letter-spacing:.01em}
+.marca small{display:block;margin-top:4px;font-size:10.5px;line-height:1.35;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--main)}
+.side .nav{padding-bottom:16px}
+.side .grp{display:flex;align-items:center;gap:8px;color:#6b5d99;margin:16px 4px 4px 10px}
+.side .grp::after{content:"";flex:1;height:2px;background:var(--pale)}
+.side .nav button{color:var(--deep)}
+.side .nav button .ico{color:var(--main);opacity:1}
+.side .nav button:hover{background:var(--pale);color:var(--deep)}
+.side .nav button[aria-current=page]{background:var(--deep);color:#fff;box-shadow:0 8px 18px -10px rgba(24,42,86,.8)}
+.side .nav button[aria-current=page] .ico{color:#c3bffa}
+.side .nav .dep,.side .nav .dep[aria-expanded=true]{color:var(--deep)}
+.side .nav .dep[aria-expanded=true]{background:color-mix(in srgb,var(--dc) 10%,#fff)}
+.side .nav .dep .chev{color:#8a7db3}
+.side .nav .sub2 button[aria-current=page]{background:var(--pale);color:var(--deep);box-shadow:none}
+.side .nav .sub2 button[aria-current=page] .ico{color:var(--main)}
+.side .nav .n{background:var(--main);color:#fff}
+.side .nav .chip{background:var(--pale);color:var(--main)}
+.side .nav button[aria-current=page] .chip,.side .nav button[aria-current=page] .n{background:#fff;color:var(--deep)}
+.side .yo{background:var(--deep);border:0;border-radius:20px;padding:10px 10px;color:var(--soft);flex:none}

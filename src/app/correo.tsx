@@ -38,7 +38,6 @@ export function Correo({ api, gente, setErr }: { api: Api; gente: { dip: string;
   const [fallo, setFallo] = useState("");
   const [token, setToken] = useState<{ nombre: string; valor: string } | null>(null);
   const [notas, setNotas] = useState<Record<string, string>>({});
-  const [nuevo, setNuevo] = useState("");
   const [vista, setVista] = useState<"resumen" | "revisar" | "registro" | "plataformas">("resumen");
   const [dias, setDias] = useState(30);
   const [filtro, setFiltro] = useState("");
@@ -116,7 +115,7 @@ export function Correo({ api, gente, setErr }: { api: Api; gente: { dip: string;
         {correctos > 0 && <button className="btn sm" onClick={() => hacer({ accion: "cerrar_correctos" })}>Cerrar días correctos de todas ({correctos})</button>}
       </div>
       {filas.length === 0 ? <div className="vacio">Todavía no ha llegado ningún registro.</div> :
-        <div className="listado desliza"><table className="tabla registro"><thead><tr><th>Día</th><th>Plataforma</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>Total</th><th>Pico 24 h</th><th>En cola</th><th>Fallidos</th><th>Estado</th><th>Firma</th></tr></thead>
+        <div className="listado desliza"><table className="tabla registro"><thead><tr><th>Día</th><th>Plataforma</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>Total</th><th>Pico 24 h</th><th>Aplazados</th><th>Fallidos</th><th>Estado</th><th>Firma</th></tr></thead>
           <tbody>{filas.map((r: any) => (<tr key={r.plataforma + r.dia}><td>{corta(r.dia)}</td><td>{nombre(r.plataforma)}</td><td>{num(r.p0)}</td><td>{num(r.p1)}</td><td>{num(r.p2)}</td><td>{num(r.p3)}</td><td><b>{num(total(r))}</b></td><td>{num(r.pico_24h)}</td><td>{num(r.en_cola)}</td><td>{num(r.fallidos)}</td>
             <td><span className={CHIP[r.estado]} title={r.motivos.join(" · ")}>{r.estado}</span></td><td>{r.firmado_en ? <span title={r.nota}>{persona(r.firmado_por)}</span> : <span className="muted">Sin firmar</span>}</td></tr>))}</tbody></table></div>}
     </>}
@@ -133,12 +132,7 @@ export function Correo({ api, gente, setErr }: { api: Api; gente: { dip: string;
         </span> : <span className="chip">{REVISION[p.revision]}</span>}
       </div>))}</div>
 
-    {d.presidencia && <><h2 style={{ margin: "26px 0 10px" }}>Personas de auditoría</h2>
-      <div className="card" style={{ maxWidth: 520 }}>
-        <div className="row">{d.auditores.length === 0 && <span className="muted">Nadie nombrado: revisa presidencia.</span>}{d.auditores.map((dip: string) => <span className="chip" key={dip}>{persona(dip)} <button className="btn sm ghost" onClick={() => hacer({ accion: "auditor", dip, quitar: true })}>Quitar</button></span>)}</div>
-        <div className="row" style={{ flexWrap: "nowrap" }}><select aria-label="Persona" value={nuevo} onChange={(e) => setNuevo(e.target.value)}><option value="">Elegir persona…</option>{gente.filter((g) => !d.auditores.includes(g.dip)).map((g) => <option key={g.dip} value={g.dip}>{g.nombre}</option>)}</select>
-          <button className="btn sm" disabled={!nuevo} onClick={() => hacer({ accion: "auditor", dip: nuevo }).then(() => setNuevo(""))}>Nombrar</button></div>
-      </div></>}
+    <p className="muted" style={{ marginTop: 14 }}>Audita Innovación. Presidencia añade o quita a sus miembros en Personas.</p>
     </>}
   </>);
 }

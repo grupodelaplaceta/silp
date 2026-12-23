@@ -4,7 +4,7 @@ import { auth } from "@/lib/cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Dep = { id: string; slug: string; nombre: string };
-type Yo = { dip: string; nombre: string; presidencia: boolean; membresias: { departamento_id: string; slug: string; rol: string }[]; auditor?: boolean };
+type Yo = { dip: string; nombre: string; presidencia: boolean; membresias: { departamento_id: string; slug: string; rol: string }[] };
 type Sol = any; type Tarea = any; type Persona = { dip: string; nombre: string };
 
 /** Tarea pequeña enviada y validada por presidencia: se cierra y sale del tablero. Si se deniega, reaparece. */
@@ -90,6 +90,7 @@ export default function App() {
   if (fatal) return <main className="main"><div className="hero"><h1>SILP</h1><p>{fatal}</p><p><button className="btn" onClick={async () => { await auth().signOut(); location.reload(); }}>Cerrar sesión</button></p></div></main>;
   if (!yo) return <main className="main"><p className="muted">Cargando…</p></main>;
 
+  const esInnovacion = yo.membresias.some((m) => m.slug === "innovacion"); // auditoría
   const pendientes = sols.filter((s) => s.estado === "pendiente" || s.estado === "en_disputa").length;
   const visibles = deps.filter((d) => yo.presidencia || yo.membresias.some((m) => m.departamento_id === d.id));
   const [v, a, b] = (hash || "tablero").split("/");
@@ -114,7 +115,7 @@ export default function App() {
   else if (v === "personas" && yo.presidencia) { titulo = "Personas"; vista = <Personas deps={deps} run={run} setErr={setErr} />; }
   else if (v === "destinos" && yo.presidencia) { titulo = "Nómina de destino"; vista = <DestinosPagina setErr={setErr} />; }
   else if (v === "cierre" && yo.presidencia) { titulo = "Cierre"; vista = <Cierre run={run} setErr={setErr} />; }
-  else if (v === "auditoria" && a === "correo" && (yo.presidencia || yo.auditor)) { titulo = "Correo electrónico"; vista = <Correo api={api} gente={gente} setErr={setErr} />; }
+  else if (v === "auditoria" && a === "correo" && (yo.presidencia || esInnovacion)) { titulo = "Correo electrónico"; vista = <Correo api={api} gente={gente} setErr={setErr} />; }
   else vista = <MiTablero {...ctx} />;
 
   const activo = (h: string) => (hash || "tablero") === h ? "page" : undefined;
@@ -127,8 +128,10 @@ export default function App() {
   return (
     <div className="shell">
       <aside className={"side" + (menu ? " abierto" : "")}>
-        <img className="logo" src="/img/silp.png" alt="SILP · Sistema de Infraestructura de La Placeta" />
-        <p className="sub">Grupo de La Placeta · Plan 2027</p>
+        <a className="marca" href="#tablero">
+          <img src="/img/sello.png" alt="" />
+          <span><b>SILP</b><small>Grupo de La Placeta · Plan 2027</small></span>
+        </a>
         <nav className="nav" aria-label="Secciones">
           <p className="grp">Mi espacio</p>
           <button aria-current={activo("tablero")} onClick={() => ir("tablero")}><Ico n="board" />Mi tablero</button>
@@ -145,7 +148,7 @@ export default function App() {
                 <div className="sub2w" data-open={dentro}><div className="sub2">{AREAS.map(([k, n, ic]) => <button key={k} aria-current={hash === `d/${d.slug}/${k}` || (hash === `d/${d.slug}` && k === "tablero") ? "page" : undefined} onClick={() => ir(`d/${d.slug}/${k}`)} tabIndex={dentro ? 0 : -1}><Ico n={ic} />{n}</button>)}</div></div>
               </div>);
           })}
-          {(yo.presidencia || yo.auditor) && <><p className="grp">Auditoría</p>
+          {(yo.presidencia || esInnovacion) && <><p className="grp">Auditoría</p>
             <button aria-current={activo("auditoria/correo")} onClick={() => ir("auditoria/correo")}><Ico n="mail" />Correo electrónico</button></>}
           {yo.presidencia && <><p className="grp">Gestión de presidencia</p>
             <button aria-current={activo("revision")} onClick={() => ir("revision")}><Ico n="check" />Revisión{pendientes > 0 && <span className="n">{pendientes}</span>}</button>
@@ -176,7 +179,7 @@ export default function App() {
   );
 }
 
-const COLOR_DEP: Record<string, string> = { presidencia: "#c4b5fd", junta: "#7dd3fc", juventud: "#ff8a57", infancia: "#fcd34d", educacion: "#5eead4" };
+const COLOR_DEP: Record<string, string> = { presidencia: "#6a60e4", junta: "#0284c7", juventud: "#e2560f", infancia: "#c2870a", educacion: "#0d8f80", innovacion: "#b02bc4" };
 const ICONOS: Record<string, string> = {
   mail: "M3 6h18v12H3zM3 7l9 7 9-7",
   board: "M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z", coin: "M12 3a9 9 0 100 18 9 9 0 000-18zm0 4v10m-2.5-7.5c0-1 1-1.5 2.5-1.5s2.5.6 2.5 1.6S13 11 12 11.2s-2.5.7-2.5 1.7S10.5 14.5 12 14.5s2.5-.5 2.5-1.5",

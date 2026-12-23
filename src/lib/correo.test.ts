@@ -10,6 +10,7 @@ test("aviso por encima del 70 % y no justo en 700", () => {
   assert.equal(evaluar({ ...c, pico_24h: 700 }, 1000).estado, "correcto");
   assert.equal(evaluar({ ...c, pico_24h: 701 }, 1000).estado, "aviso");
 });
+test("los aplazados dan aviso", () => assert.equal(evaluar({ ...c, en_cola: 3 }, 1000).estado, "aviso"));
 test("incidencias: tope, configuración, bloqueo, tramo y códigos", () => {
   for (const x of [{ pico_24h: 1001 }, { p3: 2000 }, { tope_aplicado: 2000 }, { bloqueos: 1 }, { fuera_de_tramo: 1 }, { p0: 400, codigos_alta: 301 }])
     assert.equal(evaluar({ ...c, ...x }, 1000).estado, "incidencia", JSON.stringify(x));

@@ -41,6 +41,7 @@ export function evaluar(c: Cifras, tope: number): { estado: Estado; motivos: str
   if (c.fuera_de_tramo > 0) graves.push(`${c.fuera_de_tramo} envíos fuera de su tramo`);
   if (c.codigos_alta > TOPE_CODIGOS) graves.push(`Más de ${TOPE_CODIGOS} códigos de alta`);
   if (maximo <= tope && maximo > tope * 0.7) avisos.push("Supera el 70 % del tope");
+  if (c.en_cola > 0) avisos.push(`${c.en_cola} correos aplazados`);
   if (c.fallidos > 0) avisos.push(`${c.fallidos} correos fallidos`);
   return graves.length ? { estado: "incidencia", motivos: [...graves, ...avisos] } : { estado: avisos.length ? "aviso" : "correcto", motivos: avisos };
 }
