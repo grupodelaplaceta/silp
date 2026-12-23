@@ -124,7 +124,7 @@ export default function App() {
   return (
     <div className="shell">
       <aside className={"side" + (menu ? " abierto" : "")}>
-        <img className="logo" src="/img/silp.png" alt="SILP · Sistema de Infraestructura de La Placeta" />
+        <img className="logo" src="/img/silp-oscuro.png" alt="SILP · Sistema de Infraestructura de La Placeta" />
         <p className="sub">Grupo de La Placeta · Plan 2027</p>
         <nav className="nav" aria-label="Secciones">
           <p className="grp">Mi espacio</p>

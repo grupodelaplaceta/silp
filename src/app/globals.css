@@ -154,7 +154,7 @@ a.fila:hover{background:var(--paper)}
 .nav{padding-bottom:56px}
 
 /* ---- Menú lateral y barra superior renovados ---- */
-.side{background:linear-gradient(180deg,#1b0a52 0%,#150640 55%,#0f0430 100%)}
+.side{background:linear-gradient(180deg,#223a7a 0%,#182a56 55%,#0f1c3f 100%)}
 .side .logo{filter:drop-shadow(0 2px 8px rgba(0,0,0,.3))}
 .ico{width:18px;height:18px;flex:none;opacity:.85;transition:transform .2s,opacity .2s}
 .nav button{position:relative;transition:background .18s,color .18s,transform .18s}
@@ -235,4 +235,4 @@ dialog[open]::backdrop{animation:fundido .2s ease}
 .tabla tfoot td { border-top: 1px solid var(--line); padding-top: 6px; }
 .tabla tfoot tr:last-child td { border-top: 2px solid var(--line); padding-top: 8px; }
 
-.side .logo{background:#fff;border-radius:14px;padding:8px 10px;filter:none;box-shadow:0 4px 14px -6px rgba(0,0,0,.4)}
+.side .logo{background:none;padding:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 10px rgba(130,120,255,.4))}
