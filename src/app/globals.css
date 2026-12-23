@@ -155,13 +155,13 @@ a.fila:hover{background:var(--paper)}
 
 /* ---- Menú lateral y barra superior renovados ---- */
 .side{background:linear-gradient(180deg,#223a7a 0%,#182a56 55%,#0f1c3f 100%)}
-.side .logo{filter:drop-shadow(0 2px 8px rgba(0,0,0,.3))}
+.side .logo{filter:none}
 .ico{width:18px;height:18px;flex:none;opacity:.85;transition:transform .2s,opacity .2s}
 .nav button{position:relative;transition:background .18s,color .18s,transform .18s}
 .nav button:hover{background:rgba(255,255,255,.09);color:#fff}
 .nav button:hover .ico{transform:scale(1.12);opacity:1}
 .nav button:active{transform:scale(.98)}
-.nav button[aria-current=page]{background:var(--ac);color:var(--on-ac);box-shadow:0 6px 18px -6px rgba(106,96,228,.7)}
+.nav button[aria-current=page]{background:var(--ac);color:var(--on-ac)}
 .nav button[aria-current=page] .ico{opacity:1}
 .nav .sub2 button[aria-current=page]{background:rgba(255,255,255,.14);color:#fff;box-shadow:none}
 .nav .sub2 button[aria-current=page]::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--dc)}
@@ -173,8 +173,7 @@ a.fila:hover{background:var(--paper)}
 .sub2w{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
 .sub2w[data-open=true]{grid-template-rows:1fr}
 .sub2w>.sub2{overflow:hidden;min-height:0;border-left-color:color-mix(in srgb,var(--dc) 45%,transparent)}
-.nav .n{background:var(--ac);color:var(--on-ac);font-weight:800;animation:pulso 2.4s infinite}
-@keyframes pulso{0%,100%{box-shadow:0 0 0 0 rgba(106,96,228,.55)}60%{box-shadow:0 0 0 7px rgba(106,96,228,0)}}
+.nav .n{background:var(--ac);color:var(--on-ac);font-weight:800}
 .yo{display:flex;align-items:center;gap:10px;border-top:1px solid rgba(255,255,255,.12)}
 .yo b{display:block;color:#fff;font-size:13px}.yo span:last-child{font-size:12px}
 .col-main{min-width:0;display:flex;flex-direction:column}
@@ -235,4 +234,4 @@ dialog[open]::backdrop{animation:fundido .2s ease}
 .tabla tfoot td { border-top: 1px solid var(--line); padding-top: 6px; }
 .tabla tfoot tr:last-child td { border-top: 2px solid var(--line); padding-top: 8px; }
 
-.side .logo{background:none;padding:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 10px rgba(130,120,255,.4))}
+.side .logo{background:none;padding:0;border-radius:0;box-shadow:none;filter:none}
