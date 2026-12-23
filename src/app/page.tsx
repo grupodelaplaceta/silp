@@ -160,6 +160,15 @@ export default function App() {
         <div className="yo"><span className="av">{ini(yo.nombre)}</span><span><b>{yo.nombre}</b>{yo.presidencia ? "Presidencia" : "Colaborador/a"}</span><button className="ibtn salir" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={() => setPw(true)}><Ico n="key" /></button><button className="ibtn salir" style={{ marginLeft: 0 }} title="Cerrar sesión" aria-label="Cerrar sesión" onClick={async () => { await auth().signOut(); setYo(null); setTareas([]); setSols([]); setLogin(true); }}><Ico n="out" /></button></div>
       </aside>
       {menu && <div className="velo" onClick={() => setMenu(false)} />}
+      <nav className="abajo" aria-label="Accesos rápidos">
+        <button aria-current={activo("tablero")} onClick={() => ir("tablero")}><Ico n="board" />Tablero</button>
+        <button aria-current={activo("pz")} onClick={() => ir("pz")}><Ico n="coin" />Mis Pz</button>
+        <button className="mas" onClick={() => setNueva(true)}><i><Ico n="plus" /></i>Nueva</button>
+        {yo.presidencia ? <button aria-current={activo("revision")} onClick={() => ir("revision")}><Ico n="check" />Revisión{pendientes > 0 && <span className="pip">{pendientes}</span>}</button>
+          : esInnovacion ? <button aria-current={activo("auditoria/correo")} onClick={() => ir("auditoria/correo")}><Ico n="mail" />Correo</button>
+          : <button aria-current={activo("nomina")} onClick={() => ir("nomina")}><Ico n="doc" />Nómina</button>}
+        <button aria-expanded={menu} onClick={() => setMenu(true)}><Ico n="menu" />Menú</button>
+      </nav>
       <div className="col-main">
         <header className="top">
           <button className="burger" aria-label="Menú" onClick={() => setMenu(true)}><Ico n="menu" /></button>

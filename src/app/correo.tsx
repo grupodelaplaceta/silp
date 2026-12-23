@@ -115,9 +115,9 @@ export function Correo({ api, gente, setErr }: { api: Api; gente: { dip: string;
         {correctos > 0 && <button className="btn sm" onClick={() => hacer({ accion: "cerrar_correctos" })}>Cerrar días correctos de todas ({correctos})</button>}
       </div>
       {filas.length === 0 ? <div className="vacio">Todavía no ha llegado ningún registro.</div> :
-        <div className="listado desliza"><table className="tabla registro"><thead><tr><th>Día</th><th>Plataforma</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>Total</th><th>Pico 24 h</th><th>Aplazados</th><th>Fallidos</th><th>Estado</th><th>Firma</th></tr></thead>
-          <tbody>{filas.map((r: any) => (<tr key={r.plataforma + r.dia}><td>{corta(r.dia)}</td><td>{nombre(r.plataforma)}</td><td>{num(r.p0)}</td><td>{num(r.p1)}</td><td>{num(r.p2)}</td><td>{num(r.p3)}</td><td><b>{num(total(r))}</b></td><td>{num(r.pico_24h)}</td><td>{num(r.en_cola)}</td><td>{num(r.fallidos)}</td>
-            <td><span className={CHIP[r.estado]} title={r.motivos.join(" · ")}>{r.estado}</span></td><td>{r.firmado_en ? <span title={r.nota}>{persona(r.firmado_por)}</span> : <span className="muted">Sin firmar</span>}</td></tr>))}</tbody></table></div>}
+        <div className="listado desliza fichas"><table className="tabla registro"><thead><tr><th>Día</th><th>Plataforma</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th><th>Total</th><th>Pico 24 h</th><th>Aplazados</th><th>Fallidos</th><th>Estado</th><th>Firma</th></tr></thead>
+          <tbody>{filas.map((r: any) => (<tr key={r.plataforma + r.dia}><td>{corta(r.dia)}</td><td>{nombre(r.plataforma)}</td><td data-l="P0">{num(r.p0)}</td><td data-l="P1">{num(r.p1)}</td><td data-l="P2">{num(r.p2)}</td><td data-l="P3">{num(r.p3)}</td><td data-l="Total"><b>{num(total(r))}</b></td><td data-l="Pico 24 h">{num(r.pico_24h)}</td><td data-l="Aplazados">{num(r.en_cola)}</td><td data-l="Fallidos">{num(r.fallidos)}</td>
+            <td data-l="Estado"><span className={CHIP[r.estado]} title={r.motivos.join(" · ")}>{r.estado}</span></td><td data-l="Firma">{r.firmado_en ? <span title={r.nota}>{persona(r.firmado_por)}</span> : <span className="muted">Sin firmar</span>}</td></tr>))}</tbody></table></div>}
     </>}
 
     {vista === "plataformas" && <>

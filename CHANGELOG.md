@@ -3,6 +3,7 @@
 ## Sin publicar
 - Auditoría > Correo electrónico: resumen diario de envíos por plataforma, avisos e incidencias y firma de auditoría. Migración `0010`. Ver `docs/AUDITORIA-CORREO.md`. La audita el nuevo departamento Innovación.
 - Menú lateral rediseñado con la marca de SILP.
+- Móvil: barra inferior, controles más grandes, diálogos desde abajo y registro en fichas.
 
 ## 0.4.0
 - Los complementos se asignan a los contratos de nómina de empresa de Placeta One (migración 0124 allí), no a retribuciones de entidad. La pantalla Nómina lee esos contratos.
