@@ -1,5 +1,6 @@
 "use client";
 import { Correo } from "./correo";
+import { ControlApps } from "./apps";
 import { auth } from "@/lib/cliente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -56,6 +57,9 @@ function Limite({ t }: { t: Tarea }) {
   return <span className={"chip " + (d < 0 ? "bad" : d <= 3 ? "warn" : "")}>{d < 0 ? `Venció ${fecha(t.fecha_limite + "T12:00:00")}` : d === 0 ? "Vence hoy" : `Límite ${fecha(t.fecha_limite + "T12:00:00")}`}</span>;
 }
 const ir = (h: string) => { location.hash = h; };
+/** Áreas propias de un departamento, además de las comunes. */
+const EXTRA: Record<string, readonly (readonly [string, string, string])[]> = { innovacion: [["aplicaciones", "Control de aplicaciones", "key"]] };
+const areasDe = (slug: string) => [...AREAS, ...(EXTRA[slug] ?? [])];
 
 export default function App() {
   const hash = useHash();
@@ -104,7 +108,10 @@ export default function App() {
   else if (v === "d") {
     const d = deps.find((x) => x.slug === a);
     titulo = d?.nombre ?? "";
-    vista = d ? <DepVista d={d} area={b || "tablero"} {...ctx} /> : null;
+    vista = !d ? null
+      : d.slug === "innovacion" && b === "aplicaciones" && (yo.presidencia || esInnovacion)
+        ? <><Cab t="Control de aplicaciones" p="Actualizaciones y versiones bloqueadas de las apps móviles." /><ControlApps api={api} setErr={setErr} /></>
+        : <DepVista d={d} area={b || "tablero"} {...ctx} />;
   }
   else if (v === "cerradas") { titulo = "Cerradas"; vista = <Cerradas ts={cerradas} yo={yo} nombre={nombre} sols={sols} />; }
   else if (v === "pz") { titulo = "Mis Pz"; vista = <><Cab t="Mis Pz" p="Lo que has enviado y en qué estado está." /><MisPz sols={sols.filter((s) => s.dip === yo.dip)} run={run} /></>; }
@@ -121,7 +128,7 @@ export default function App() {
   const activo = (h: string) => (hash || "tablero") === h ? "page" : undefined;
   const depDe = v === "d" ? deps.find((x) => x.slug === a) : v === "t" ? (() => { const t = tareas.find((x) => x.id === a); return t ? deps.find((x) => x.slug === t.sil_departamentos.slug) : undefined; })() : undefined;
   const migas: { t: string; h?: string }[] = [{ t: "SILP", h: "tablero" }];
-  if (v === "d" && depDe) migas.push({ t: depDe.nombre, h: `d/${depDe.slug}/tablero` }, { t: AREAS.find((x) => x[0] === (b || "tablero"))?.[1] ?? "Tablero" });
+  if (v === "d" && depDe) migas.push({ t: depDe.nombre, h: `d/${depDe.slug}/tablero` }, { t: areasDe(depDe.slug).find((x) => x[0] === (b || "tablero"))?.[1] ?? "Tablero" });
   else if (v === "t") { if (depDe) migas.push({ t: depDe.nombre, h: `d/${depDe.slug}/tablero` }); migas.push({ t: titulo }); }
   else if (v === "auditoria") migas.push({ t: "Auditoría" }, { t: titulo });
   else migas.push({ t: titulo });
@@ -145,7 +152,7 @@ export default function App() {
             return (
               <div key={d.id} style={{ ["--dc" as any]: COLOR_DEP[d.slug] }}>
                 <button className="dep" aria-expanded={dentro} onClick={() => ir(`d/${d.slug}/tablero`)}><i className="dot" />{d.nombre}<Ico n="chev" cls="chev" /></button>
-                <div className="sub2w" data-open={dentro}><div className="sub2">{AREAS.map(([k, n, ic]) => <button key={k} aria-current={hash === `d/${d.slug}/${k}` || (hash === `d/${d.slug}` && k === "tablero") ? "page" : undefined} onClick={() => ir(`d/${d.slug}/${k}`)} tabIndex={dentro ? 0 : -1}><Ico n={ic} />{n}</button>)}</div></div>
+                <div className="sub2w" data-open={dentro}><div className="sub2">{areasDe(d.slug).map(([k, n, ic]) => <button key={k} aria-current={hash === `d/${d.slug}/${k}` || (hash === `d/${d.slug}` && k === "tablero") ? "page" : undefined} onClick={() => ir(`d/${d.slug}/${k}`)} tabIndex={dentro ? 0 : -1}><Ico n={ic} />{n}</button>)}</div></div>
               </div>);
           })}
           {(yo.presidencia || esInnovacion) && <><p className="grp">Auditoría</p>

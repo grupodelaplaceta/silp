@@ -1,6 +1,10 @@
 # Cambios
 
 ## Sin publicar
+
+- Innovación > Control de aplicaciones: versión publicada, versión mínima permitida, enlace y mensaje de actualización. API pública `/api/apps/version`. Migración `0011`.
+
+## Sin publicar
 - Auditoría > Correo electrónico: resumen diario de envíos por plataforma, avisos e incidencias y firma de auditoría. Migración `0010`. Ver `docs/AUDITORIA-CORREO.md`. La audita el nuevo departamento Innovación.
 - Menú lateral rediseñado con la marca de SILP.
 - Móvil: barra inferior, controles más grandes, diálogos desde abajo y registro en fichas.
